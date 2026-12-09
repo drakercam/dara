@@ -12,83 +12,83 @@ namespace Math {
 }
 
 func benchmarkArithmetic() -> noval {
-    std:io.print("[1] Arithmetic");
+    std:print("[1] Arithmetic");
 
-    std:util.timer_begin();
+    std:timer.begin();
 
     int result = 0;
     for (int i = 0; i < iterations; i += 1) {
         result += i;
     }
 
-    std:util.timer_end();
-    std:io.print("Result:", result);
-    std:io.print("");
+    std:timer.end();
+    std:print("Result:", result);
+    std:print("");
 }
 
 func benchmarkExpressions() -> noval {
-    std:io.print("[2] Nested expressions");
+    std:print("[2] Nested expressions");
 
-    std:util.timer_begin();
+    std:timer.begin();
 
     int result = 0;
     for (int i = 0; i < iterations; i += 1) {
         result += (i * 2 + 10 - 5) / 3;
     }
 
-    std:util.timer_end();
-    std:io.print("Result:", result);
-    std:io.print("");
+    std:timer.end();
+    std:print("Result:", result);
+    std:print("");
 }
 
 func benchmarkVariableAccess() -> noval {
-    std:io.print("[3] Variable access");
+    std:print("[3] Variable access");
 
     int a = 10;
     int b = 20;
     int c = 30;
     int result = 0;
 
-    std:util.timer_begin();
+    std:timer.begin();
 
     for (int i = 0; i < iterations; i += 1) {
         result = a + b + c;
     }
 
-    std:util.timer_end();
-    std:io.print("Result:", result);
-    std:io.print("");
+    std:timer.end();
+    std:print("Result:", result);
+    std:print("");
 }
 
 func benchmarkAssignments() -> noval {
-    std:io.print("[4] Variable assignments");
+    std:print("[4] Variable assignments");
 
     int result = 0;
 
-    std:util.timer_begin();
+    std:timer.begin();
 
     for (int i = 0; i < iterations; i += 1) {
         result = i;
     }
 
-    std:util.timer_end();
-    std:io.print("Result:", result);
-    std:io.print("");
+    std:timer.end();
+    std:print("Result:", result);
+    std:print("");
 }
 
 func benchmarkFunctionCalls() -> noval {
-    std:io.print("[5] Function calls");
+    std:print("[5] Function calls");
 
-    std:util.timer_begin();
+    std:timer.begin();
 
     int result = 0;
     for (int i = 0; i < iterations; i += 1) {
         result = Math:add(i, 1);
     }
 
-    std:util.timer_end();
-    std:io.print("Result:", result);
-    std:io.print("");
+    std:timer.end();
+    std:print("Result:", result);
+    std:print("");
 }
 
 func add(int a, int b) -> int {
@@ -96,15 +96,15 @@ func add(int a, int b) -> int {
 }
 
 func benchmarkRecursion() -> noval {
-    std:io.print("[6] Recursive calls");
+    std:print("[6] Recursive calls");
 
-    std:util.timer_begin();
+    std:timer.begin();
 
     int result = factorial(12);
 
-    std:util.timer_end();
-    std:io.print("Result:", result);
-    std:io.print("");
+    std:timer.end();
+    std:print("Result:", result);
+    std:print("");
 }
 
 func factorial(int n) -> int {
@@ -116,11 +116,11 @@ func factorial(int n) -> int {
 }
 
 func benchmarkConditionals() -> noval {
-    std:io.print("[7] Conditional evaluation");
+    std:print("[7] Conditional evaluation");
 
     int result = 0;
 
-    std:util.timer_begin();
+    std:timer.begin();
 
     for (int i = 0; i < iterations; i += 1) {
         if (i % 2 == 0) {
@@ -130,49 +130,49 @@ func benchmarkConditionals() -> noval {
         }
     }
 
-    std:util.timer_end();
-    std:io.print("Result:", result);
-    std:io.print("");
+    std:timer.end();
+    std:print("Result:", result);
+    std:print("");
 }
 
 func benchmarkWhileLoop() -> noval {
-    std:io.print("[8] While loop");
+    std:print("[8] While loop");
 
     int i = 0;
     int result = 0;
 
-    std:util.timer_begin();
+    std:timer.begin();
 
     while (i < iterations) {
         result += i;
         i += 1;
     }
 
-    std:util.timer_end();
-    std:io.print("Result:", result);
-    std:io.print("");
+    std:timer.end();
+    std:print("Result:", result);
+    std:print("");
 }
 
 func benchmarkConstructs() -> noval {
-    std:io.print("[9] Construct initialization and field access");
+    std:print("[9] Construct initialization and field access");
 
     Player player = construct Player(.x = 10, .y = 20);
 
     int result = 0;
 
-    std:util.timer_begin();
+    std:timer.begin();
 
     for (int i = 0; i < iterations; i += 1) {
         result = player.x + player.y;
     }
 
-    std:util.timer_end();
-    std:io.print("Result:", result);
-    std:io.print("");
+    std:timer.end();
+    std:print("Result:", result);
+    std:print("");
 }
 
 func benchmarkArrays() -> noval {
-    std:io.print("[10] Array access");
+    std:print("[10] Array access");
 
     array numbers = std:array(100) -> int;
     for (int i = 0; i < std:array.capacity(numbers); i += 1) {
@@ -181,47 +181,47 @@ func benchmarkArrays() -> noval {
 
     int result = 0;
 
-    std:util.timer_begin();
+    std:timer.begin();
 
     for (int i = 0; i < iterations; i += 1) {
         result += std:array.at(numbers, (i % 100));
     }
 
-    std:util.timer_end();
-    std:io.print("Result:", result);
-    std:io.print("");
+    std:timer.end();
+    std:print("Result:", result);
+    std:print("");
 }
 
 func benchmarkNamespaces() -> noval {
-    std:io.print("[11] Namespace function dispatch");
+    std:print("[11] Namespace function dispatch");
 
     int result = 0;
 
-    std:util.timer_begin();
+    std:timer.begin();
 
     for (int i = 0; i < iterations; i += 1) {
         result = Math:add(i, 1);
     }
 
-    std:util.timer_end();
-    std:io.print("Result:", result);
-    std:io.print("");
+    std:timer.end();
+    std:print("Result:", result);
+    std:print("");
 }
 
 func benchmarkModulus() -> noval {
-    std:io.print("[12] Modulus");
+    std:print("[12] Modulus");
 
     int result = 0;
 
-    std:util.timer_begin();
+    std:timer.begin();
 
     for (int i = 0; i < iterations; i += 1) {
         result += i % 100;
     }
 
-    std:util.timer_end();
-    std:io.print("Result:", result);
-    std:io.print("");
+    std:timer.end();
+    std:print("Result:", result);
+    std:print("");
 }
 
 func empty() -> noval {
@@ -229,24 +229,24 @@ func empty() -> noval {
 }
 
 func benchmarkEmptyCalls() -> noval {
-    std:io.print("[13] Empty function calls");
+    std:print("[13] Empty function calls");
 
-    std:util.timer_begin();
+    std:timer.begin();
 
     for (int i = 0; i < iterations; i += 1) {
         empty();
     }
 
-    std:util.timer_end();
-    std:io.print("");
+    Util.timer_end();
+    std:print("");
 }
 
 func main() -> noval {
-    std:io.print("==================================");
-    std:io.print("          DARA BENCHMARKS");
-    std:io.print("==================================");
-    std:io.print("Iterations:", iterations);
-    std:io.print("");
+    std:print("==================================");
+    std:print("          DARA BENCHMARKS");
+    std:print("==================================");
+    std:print("Iterations:", iterations);
+    std:print("");
 
     benchmarkArithmetic();
     benchmarkExpressions();
@@ -262,10 +262,10 @@ func main() -> noval {
     benchmarkModulus();
     benchmarkEmptyCalls();
 
-    std:io.print("==================================");
-    std:io.print("       BENCHMARKS COMPLETE");
-    std:io.print("==================================");
-    std:io.print("");
+    std:print("==================================");
+    std:print("       BENCHMARKS COMPLETE");
+    std:print("==================================");
+    std:print("");
 }
 
 main();

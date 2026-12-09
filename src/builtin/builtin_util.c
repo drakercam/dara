@@ -3,21 +3,6 @@
 
 #include <stdio.h>
 
-static value_T* builtinFunctionTypeofAdapter(visitor_T* visitor, ast_T** args, int argsSize) {
-	if (argsSize != 1) {
-		visitorReportDiagnostic(
-			visitor,
-			argsSize > 0 ? args[0] : NULL,
-			"E2033",
-			"typeof expects exactly one argument."
-		);
-
-		return NULL;
-	}
-
-	return builtinFunctionTypeof(visitor, args[0]);
-}
-
 /*
  * Starts or restarts the visitor's performance timer.
  */
@@ -69,7 +54,7 @@ static value_T* builtinFunctionTimerEnd(visitor_T* visitor, ast_T** args, int ar
             visitor,
             NULL,
             "E2035",
-            "timer_end called before timer_begin."
+            "timer_end called before std:timer.begin."
         );
 
         return NULL;
@@ -88,15 +73,9 @@ static value_T* builtinFunctionTimerEnd(visitor_T* visitor, ast_T** args, int ar
         return NULL;
     }
 
-    double elapsed =
-        (double)(end.tv_sec - visitor->timerStart.tv_sec) +
-        (double)(end.tv_nsec - visitor->timerStart.tv_nsec) / 1000000000.0;
+    double elapsed = (double)(end.tv_sec - visitor->timerStart.tv_sec) + (double)(end.tv_nsec - visitor->timerStart.tv_nsec) / 1000000000.0;
 
-    printf(
-        "Elapsed time: %.6f seconds (%.3f ms)\n",
-        elapsed,
-        elapsed * 1000.0
-    );
+    printf("Elapsed time: %.6f seconds (%.3f ms)\n", elapsed, elapsed * 1000.0);
 
     visitor->timerStarted = false;
 
@@ -104,7 +83,6 @@ static value_T* builtinFunctionTimerEnd(visitor_T* visitor, ast_T** args, int ar
 }
 
 void builtinRegisterUtils(scope_T* scope) {
-	scopeRegisterNativeFunction(scope, "std:util.typeof", builtinFunctionTypeofAdapter);
-	scopeRegisterNativeFunction(scope, "std:util.timer_begin", builtinFunctionTimerBegin);
-	scopeRegisterNativeFunction(scope, "std:util.timer_end", builtinFunctionTimerEnd);
+	scopeRegisterNativeFunction(scope, "std:timer.begin", builtinFunctionTimerBegin);
+	scopeRegisterNativeFunction(scope, "std:timer.end", builtinFunctionTimerEnd);
 }

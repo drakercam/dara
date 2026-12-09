@@ -4,11 +4,11 @@ construct Window {
 	string title;
 	
 	func init(Window window) -> noval {
-		rl:InitWindow(window.width, window.height, window.title);
+		Raylib.InitWindow(window.width, window.height, window.title);
 	}
 	
 	func close() -> noval {
-		rl:CloseWindow();
+		Raylib.CloseWindow();
 	}
 }
 
@@ -22,23 +22,23 @@ construct Rectangle {
     int sizeY;
     
     func draw(Rectangle rect) -> noval {
-        rl:DrawRectangle(rect.x, rect.y, rect.sizeX, rect.sizeY, c);
+        Raylib.DrawRectangle(rect.x, rect.y, rect.sizeX, rect.sizeY, c);
     }
 }
 
 func update() -> noval {}
 
 func draw(const array rectangles) -> noval {
-    rl:BeginDrawing();
+    Raylib.BeginDrawing();
 
-    rl:ClearBackground(background);
+    Raylib.ClearBackground(background);
 
     for (int i = 0; i < std:array.size(rectangles); i += 1) {
-        auto rect = std:array.at(rectangles, i);
+        auto rect = Array.at(rectangles, i);
         Rectangle.draw(rect);
     }
 
-    rl:EndDrawing();
+    Raylib.EndDrawing();
 }
 
 func main() -> noval {
@@ -48,13 +48,78 @@ func main() -> noval {
     window.title = "example";
     Window.init(window);
     
-    array rectangles = std:array(4) -> Rectangle;
-    std:array.add(rectangles, construct Rectangle(.x = 100, .y = 100, .sizeX = 200, .sizeY = 200));
-    std:array.add(rectangles, construct Rectangle(.x = 300, .y = 300, .sizeX = 150, .sizeY = 180));
-    std:array.add(rectangles, construct Rectangle(.x = 600, .y = 100, .sizeX = 100, .sizeY = 125));
-    std:array.add(rectangles, construct Rectangle(.x = 600, .y = 300, .sizeX = 75, .sizeY = 90));
+    array rectangles = Array(4) -> Rectangle;
+    Array.add(rectangles, construct Rectangle(.x = 100, .y = 100, .sizeX = 200, .sizeY = 200));
+    Array.add(rectangles, construct Rectangle(.x = 300, .y = 300, .sizeX = 150, .sizeY = 180));
+    Array.add(rectangles, construct Rectangle(.x = 600, .y = 100, .sizeX = 100, .sizeY = 125));
+    Array.add(rectangles, construct Rectangle(.x = 600, .y = 300, .sizeX = 75, .sizeY = 90));
 
-    while (!rl:WindowShouldClose()) {
+    while (!Raylib.WindowShouldClose()) {
+        update();
+        draw(rectangles);
+    }
+
+    Window.close();
+}
+
+main();
+construct Window {
+	int width;
+	int height;
+	string title;
+	
+	func init(Window window) -> noval {
+		Raylib.InitWindow(window.width, window.height, window.title);
+	}
+	
+	func close() -> noval {
+		Raylib.CloseWindow();
+	}
+}
+
+const auto c = rl:BLUE;
+const auto background = rl:GREEN;
+
+construct Rectangle {
+    int x;
+    int y;
+    int sizeX;
+    int sizeY;
+    
+    func draw(Rectangle rect) -> noval {
+        Raylib.DrawRectangle(rect.x, rect.y, rect.sizeX, rect.sizeY, c);
+    }
+}
+
+func update() -> noval {}
+
+func draw(const array rectangles) -> noval {
+    Raylib.BeginDrawing();
+
+    Raylib.ClearBackground(background);
+
+    for (int i = 0; i < Array.size(rectangles); i += 1) {
+        auto rect = Array.at(rectangles, i);
+        Rectangle.draw(rect);
+    }
+
+    Raylib.EndDrawing();
+}
+
+func main() -> noval {
+    Window window = construct Window();
+    window.width = 800;
+    window.height = 600;
+    window.title = "example";
+    Window.init(window);
+    
+    array rectangles = Array(4) -> Rectangle;
+    Array.add(rectangles, construct Rectangle(.x = 100, .y = 100, .sizeX = 200, .sizeY = 200));
+    Array.add(rectangles, construct Rectangle(.x = 300, .y = 300, .sizeX = 150, .sizeY = 180));
+    Array.add(rectangles, construct Rectangle(.x = 600, .y = 100, .sizeX = 100, .sizeY = 125));
+    Array.add(rectangles, construct Rectangle(.x = 600, .y = 300, .sizeX = 75, .sizeY = 90));
+
+    while (!Raylib.WindowShouldClose()) {
         update();
         draw(rectangles);
     }

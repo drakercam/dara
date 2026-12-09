@@ -18,6 +18,7 @@ func main() -> noval {
 		.height = 600,
 		.title = "example"
     );
+    
     Window.init(window);
     
     rl:SetTargetFPS(60);

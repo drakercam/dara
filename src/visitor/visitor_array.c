@@ -869,7 +869,7 @@ value_T* visitorVisitArrayMethodCall(visitor_T* visitor, ast_T* node) {
 	}
 
 	visitorReportDiagnostic(
-		visitor, node, "E2008", "Unknown std:array method."
+		visitor, node, "E2008", "Unknown Array method."
 	);
 
 	return (void*)0;
