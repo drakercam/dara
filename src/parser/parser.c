@@ -529,19 +529,16 @@ ast_T* parserParseFactor(parser_T* parser, scope_T* scope) {
 			tokenFree(nextToken);
 
 			if (isQualifiedName) {
-				char* qualifiedName =
-					parserParseQualifiedFunctionName(parser);
+				char* qualifiedName = parserParseQualifiedFunctionName(parser);
+				
+				if (strcmp(qualifiedName, "std:array") == 0 && parser->currentToken->type == TOKEN_LEFTPAREN) {
+					free(qualifiedName);
+					return parserParseArrayConstructor(parser, scope, startLocation);
+				}
 
 				// A qualified name followed by '(' is a function call.
 				if (parser->currentToken->type == TOKEN_LEFTPAREN) {
-					if (strcmp(qualifiedName, "std:array") == 0) {
-						free(qualifiedName);
-						return parserParseArrayConstructor(parser, scope, startLocation);
-					}
-
-					ast_T* functionCall =
-						parserParseFunctionCallNamed(parser, scope, qualifiedName);
-
+					ast_T* functionCall = parserParseFunctionCallNamed(parser, scope, qualifiedName);
 					free(qualifiedName);
 					return functionCall;
 				}

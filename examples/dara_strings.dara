@@ -1,0 +1,5 @@
+string s = "hello";
+string s2 = " world!";
+std:print("Sizeof s:", std:string.length(s));
+string s3 = std:string.concat(s, s2);
+std:print("Concatenation of s & s2:", s3);

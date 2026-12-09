@@ -5,7 +5,7 @@
 
 void builtinRegisterAll(scope_T* scope);
 
-void builtinRegisterIO(scope_T* scope);
+void builtinRegisterCore(scope_T* scope);
 void builtinRegisterArray(scope_T* scope);
 void builtinRegisterString(scope_T* scope);
 void builtinRegisterRaylib(scope_T* scope);

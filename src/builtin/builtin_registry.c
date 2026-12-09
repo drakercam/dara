@@ -4,7 +4,7 @@
 void builtinRegisterAll(scope_T* scope) {
 	/* Builtin registrations will be added here. */
 	
-	builtinRegisterIO(scope);
+	builtinRegisterCore(scope);
 	builtinRegisterArray(scope);
 	builtinRegisterRaylib(scope);
 	builtinRegisterString(scope);
