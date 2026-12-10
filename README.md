@@ -469,7 +469,7 @@ namespace b {
 
 This example demonstrates namespace-qualified mutual recursion. Since neither function has a termination condition, calling either function results in infinite recursion.
 
-## Standard utilities (`std:util`)
+## Standard utilities (`std:`)
 
 The `std:` and `std:timer` namespace provides general-purpose runtime utilities.
 
