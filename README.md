@@ -57,7 +57,7 @@ func add(int a, int b) -> int {
 
 func main() -> noval {
     int result = add(20, 22);
-    std:io.print(result);
+    std:print(result);
 }
 
 main();
