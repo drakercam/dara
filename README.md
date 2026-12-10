@@ -1,4 +1,4 @@
-# Dara v0.6
+# Dara v0.7
 
 Dara is an interpreted programming language written in C. It features explicit types, functions, constructs, namespaces, reference parameters, structured diagnostics, arrays, mixed numeric arithmetic, constant variables, a unified callable registry, and native Raylib bindings.
 
@@ -12,6 +12,7 @@ Dara is an interpreted programming language written in C. It features explicit t
 - **Control flow:** `if`, `while`, and `for`.
 - **Operators:** Arithmetic, numeric comparisons, logical negation, assignment, and compound assignment. Mixed `int`/`float` arithmetic returns a `float`; integer-only arithmetic remains integer arithmetic.
 - **Arrays:** Typed or `auto` elements, capacity-based allocation, size/capacity queries, insertion, indexed access, removal, range copying, range appending, and explicit multiplicative capacity growth.
+- **Strings:** Key string operations such as length, concat, substring, char_at, etc.
 - **Constants:** Read-only variable bindings, constant function parameters, read-only reference parameters, and protection against mutation through constant constructs and arrays.
 - **Diagnostics:** Lexer, parser, and runtime errors with error codes and source locations.
 - **Memory management:** Runtime value ownership, copying, reference handling, and cleanup.
@@ -80,8 +81,8 @@ bool alive = true;
 
 auto score = 0;
 
-std:io.print(name);
-std:io.print(health);
+std:print(name);
+std:print(health);
 ```
 
 Variables can use explicit types or `auto` to infer their type from an initializer. An uninitialized `auto` variable produces runtime diagnostic `E2001`.
@@ -146,12 +147,12 @@ func main() -> noval {
     int whole = 5;
     float fraction = 2.5;
 
-    std:io.print(whole + 2);        // 7, int
-    std:io.print(whole + fraction); // 7.5, float
-    std:io.print(fraction * 2);     // 5.0, float
-    std:io.print(5 < fraction);     // false, boolean
-    std:io.print(5 / 2);            // 2, integer division
-    std:io.print(5.0 / 2);          // 2.5, floating-point division
+    std:print(whole + 2);        // 7, int
+    std:print(whole + fraction); // 7.5, float
+    std:print(fraction * 2);     // 5.0, float
+    std:print(5 < fraction);     // false, boolean
+    std:print(5 / 2);            // 2, integer division
+    std:print(5.0 / 2);          // 2.5, floating-point division
 }
 
 main();
@@ -165,7 +166,7 @@ Functions declare their return type using `->`. Use `noval` for functions that d
 
 ```dara
 func greet(string name) -> noval {
-    std:io.print(name);
+    std:print(name);
 }
 
 func multiply(int a, int b) -> int {
@@ -173,7 +174,7 @@ func multiply(int a, int b) -> int {
 }
 
 greet("Dara");
-std:io.print(multiply(6, 7));
+std:print(multiply(6, 7));
 ```
 
 Functions can return any supported return type. Special case returns include the following types: `auto` and `construct`.
@@ -381,8 +382,8 @@ construct Player {
     Stats stats;
 
     func report(Player& player) -> noval {
-        std:io.print(player.name);
-        std:io.print(player.stats.health);
+        std:print(player.name);
+        std:print(player.stats.health);
     }
 }
 
@@ -404,10 +405,10 @@ Methods receive their object explicitly as an argument. Dara does not use an imp
 Namespaces organize declarations under qualified names. The `:` separator is used for namespace-qualified calls.
 
 ```dara
-std:io.print("Hello, Dara!");
+std:print("Hello, Dara!");
 
 func main() -> noval {
-    std:io.print("Running Dara v0.5");
+    std:print("Running Dara v0.5");
 }
 
 main();
@@ -438,7 +439,7 @@ Nested namespaces are also supported:
 namespace game {
     namespace player {
         func update() -> noval {
-            std:io.print("Updating player");
+            std:print("Updating player");
         }
     }
 }
@@ -453,14 +454,14 @@ Mutual recursion between namespace functions is supported as well:
 ```dara
 namespace a {
     func add() -> noval {
-        std:io.print("add :)");
+        std:print("add :)");
         b:add();
     }
 }
 
 namespace b {
     func add() -> noval {
-        std:io.print("add :(");
+        std:print("add :(");
         a:add();
     }
 }
@@ -470,9 +471,9 @@ This example demonstrates namespace-qualified mutual recursion. Since neither fu
 
 ## Standard utilities (`std:util`)
 
-The `std:util` namespace provides general-purpose runtime utilities.
+The `std:` and `std:timer` namespace provides general-purpose runtime utilities.
 
-### `std:util.typeof(value)`
+### `std:typeof(value)`
 
 Returns a string describing the runtime type of the supplied value.
 
@@ -482,35 +483,35 @@ float decimal = 3.14;
 string name = "Dara";
 bool enabled = true;
 
-std:io.print(std:util.typeof(number));
-std:io.print(std:util.typeof(decimal));
-std:io.print(std:util.typeof(name));
-std:io.print(std:util.typeof(enabled));
+std:print(std:typeof(number));
+std:print(std:typeof(decimal));
+std:print(std:typeof(name));
+std:print(std:typeof(enabled));
 ```
 
 `typeof` expects exactly one argument.
 
-### `std:util.timer_begin()`
+### `std:timer.begin()`
 
 Starts or restarts the runtime performance timer.
 
 ```dara
-std:util.timer_begin();
+std:timer.begin();
 ```
 
 This function takes no arguments and does not print anything. It records the starting time using a monotonic clock, making it suitable for measuring elapsed execution time.
 
-### `std:util.timer_end()`
+### `std:timer.end()`
 
 Stops the active timer and prints the elapsed time in seconds and milliseconds.
 
 ```dara
-std:util.timer_end();
+std:timer.end();
 ```
 
-This function takes no arguments. It must be called after `std:util.timer_begin()`; otherwise, a runtime diagnostic is reported.
+This function takes no arguments. It must be called after `std:timer.begin()`; otherwise, a runtime diagnostic is reported.
 
-Calling `timer_begin()` again restarts the timer from the new starting point. Calling `timer_end()` finishes the measurement and resets the timer state.
+Calling `std:timer.begin()` again restarts the timer from the new starting point. Calling `std:timer.end()` finishes the measurement and resets the timer state.
 
 #### Benchmarking example
 
@@ -520,7 +521,7 @@ The timer can be used to measure the execution time of a section of Dara code:
 int numIterations = 1000000;
 
 func main() -> noval {
-    std:util.timer_begin();
+    std:timer.begin();
 
     int result = 0;
 
@@ -528,7 +529,7 @@ func main() -> noval {
         result += i;
     }
 
-    std:util.timer_end();
+    std:timer.end();
 }
 
 main();
@@ -562,7 +563,7 @@ func damage(int& health) -> noval {
 int health = 100;
 damage(health);
 
-std:io.print(health);
+std:print(health);
 ```
 
 Ordinary parameters use copied values, while reference parameters alias existing variables or supported fields.
@@ -573,7 +574,7 @@ Prefix a function parameter with `const` to make its local binding read-only:
 
 ```dara
 func inspect(const int value) -> noval {
-    std:io.print(value);
+    std:print(value);
     value = 50; // Runtime error E2050
 }
 ```
@@ -584,7 +585,7 @@ Combining `const` with `&` creates a read-only reference:
 
 ```dara
 func inspect(const int& value) -> noval {
-    std:io.print(value);
+    std:print(value);
 }
 ```
 
@@ -629,14 +630,14 @@ numbers = std:array(2) -> int;
 std:array.add(numbers, 10);
 std:array.add(numbers, 20);
 
-std:io.print(std:array.size(numbers));       // 2
-std:io.print(std:array.capacity(numbers));   // 2
+std:print(std:array.size(numbers));       // 2
+std:print(std:array.capacity(numbers));   // 2
 
 std:array.grow(numbers, 2);
-std:io.print(std:array.capacity(numbers));   // 4
+std:print(std:array.capacity(numbers));   // 4
 
 std:array.add(numbers, 30);
-std:io.print(std:array.at(numbers, 2));      // 30
+std:print(std:array.at(numbers, 2));      // 30
 ```
 
 The constructor's capacity must be a positive integer. Supported element types include `int`, `float`, `string`, `boolean`, and `auto`. Typed arrays validate inserted values against their declared type; `auto` arrays accept any supported runtime value type.
