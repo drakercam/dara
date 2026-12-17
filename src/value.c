@@ -4,15 +4,16 @@
 
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
+#include <stddef.h>
+
+#include "ctools/memory_handling.h"
+#include "ctools/error_handling.h"
+#include "ctools/string_handling.h"
 
 value_T* valueInit(int type) {
-	value_T* value = calloc(1, sizeof(value_T));
+	value_T* value = Memory_new_zero(value_T);
 	
-	if (value == (void*)0) {
-		printf("Value is null");
-		exit(1);
-	}
+	IF_NULLPTR_EXIT(value, "Failed to allocate value.", EXIT_FAILURE);
 	
 	PROFILE_VALUE_ALLOC(sizeof(value_T));
 	
@@ -22,17 +23,15 @@ value_T* valueInit(int type) {
 }
 
 void arrayFree(array_T* array) {
-    if (array == (void*)0) {
-        return;
-    }
+    IF_NULLPTR_RETURN(array, "Array is null");
 
     for (size_t i = 0; i < array->size; ++i) {
         valueFree(array->elements[i]);
     }
-
-    free(array->elements);
-    free(array->elementTypeName);
-    free(array);
+	
+	Memory_free(array->elements);
+	Memory_free(array->elementTypeName);
+	Memory_free(array);
 }
 
 static void valueFreeContents(value_T* value) {
@@ -41,27 +40,26 @@ static void valueFreeContents(value_T* value) {
         case VALUE_INT:
         case VALUE_FLOAT:
         case VALUE_BOOLEAN:
-        case VALUE_COLOR:
             break;
 
         case VALUE_STRING:
-            free(value->stringValue);
+			Memory_free(value->stringValue);
             break;
 
         case VALUE_CONSTRUCT:
-            free(value->constructValue.name);
+			Memory_free(value->constructValue.name);
 
             for (size_t i = 0;
                  i < value->constructValue.fieldsSize;
                  ++i) {
                 valueField_T* field =
                     &value->constructValue.fields[i];
-
-                free(field->name);
+				
+				Memory_free(field->name);
                 valueFree(field->value);
             }
-
-            free(value->constructValue.fields);
+			
+			Memory_free(value->constructValue.fields);
             break;
             
 		case VALUE_ARRAY:
@@ -70,33 +68,30 @@ static void valueFreeContents(value_T* value) {
     }
 }
 
-void valueFree(value_T* value) {
-    if (value == (void*)0) {
-        return;
-    }
-
+void valueFree(value_T* value) {    
+    if (value == nullptr) 
+		return;
     valueFreeContents(value);
     PROFILE_VALUE_FREE();
-    free(value);
+    Memory_free(value);
 }
 
-void valueReplace(value_T* destination, value_T* source) {
-    if (destination == (void*)0 || source == (void*)0 ||
-        destination == source) {
-        return;
-    }
+void valueReplace(value_T* destination, value_T* source) {    
+	IF_ERROR_RETURN(destination == source, "Destination and source are the same.");
+	IF_NULLPTR_RETURN(source, "Source is nullptr.");
+	IF_NULLPTR_RETURN(destination, "Destination is nullptr.");
 
     // Release the destination's old contents, not its allocation.
-    valueFreeContents(destination);
+	valueFreeContents(destination);
 
     // Transfer the source's contents into the existing destination.
-    memcpy(destination, source, sizeof(value_T));
+    Memory_copy(destination, source, value_T);
     
     PROFILE_VALUE_FREE();
 
     // The destination now owns the transferred contents.
     // Free only the source's outer allocation.
-    free(source);
+    Memory_free(source);
 }
 
 value_T* valueInitInt(int64_t number) {
@@ -118,8 +113,8 @@ value_T* valueInitFloat(double number) {
 value_T* valueInitString(const char* string) {
 	value_T* value = valueInit(VALUE_STRING);
 	
-	value->stringValue = calloc(strlen(string) + 1, sizeof(char));
-	strcpy(value->stringValue, string);
+	value->stringValue = Memory_alloc(char, String_length(string) + 1);
+	String_copy(value->stringValue, string);
 	
 	return value;
 }
@@ -132,139 +127,102 @@ value_T* valueInitBoolean(bool boolean) {
 	return value;
 }
 
-value_T* valueInitColor(unsigned char r, unsigned char g, unsigned char b, unsigned char a) {
-	value_T* value = valueInit(VALUE_COLOR);
-
-    value->colorValue.r = r;
-    value->colorValue.g = g;
-    value->colorValue.b = b;
-    value->colorValue.a = a;
-
-    return value;
-}
-
 value_T* valueInitConstruct(const char* name) {
     value_T* value = valueInit(VALUE_CONSTRUCT);
 
-    value->constructValue.name = calloc(
-        strlen(name) + 1,
-        sizeof(char)
-    );
+    value->constructValue.name = Memory_alloc(char, String_length(name) + 1);
+    String_copy(value->constructValue.name, name);
 
-    strcpy(value->constructValue.name, name);
-
-    value->constructValue.fields = (void*)0;
+    value->constructValue.fields = nullptr;
     value->constructValue.fieldsSize = 0;
 
     return value;
 }
 
 value_T* valueConstructSetField(value_T* value, const char* name, value_T* fieldValue) {
-	if (value->type != VALUE_CONSTRUCT) {
-		return (void*)0;
-	}
+	IF_ERROR_RETURN_RESULT(value->type != VALUE_CONSTRUCT, "Value is not a construct.", nullptr);
 	
 	for (size_t i = 0; i < value->constructValue.fieldsSize; ++i) {
-		valueField_T* field =
-			&value->constructValue.fields[i];
-
-		if (strcmp(field->name, name) == 0) {
+		valueField_T* field = &value->constructValue.fields[i];
+		if (String_compare(field->name, name)) {
 			valueFree(field->value);
 			field->value = fieldValue;
-
 			return fieldValue;
 		}
 	}
 	
 	size_t fieldIndex = value->constructValue.fieldsSize;
-	
-	value->constructValue.fields = realloc(
-					value->constructValue.fields, 
-					(fieldIndex + 1) * sizeof(valueField_T)
-	);
+		
+	valueField_T* fields = Memory_realloc(value->constructValue.fields, fieldIndex + 1);
+
+	IF_NULLPTR_RETURN_RESULT(fields, "Failed to allocate construct field.", nullptr);
+
+	value->constructValue.fields = fields;
 	
 	valueField_T* field = &value->constructValue.fields[fieldIndex];
 	
-	field->name = calloc(strlen(name) + 1, sizeof(char));
-	strcpy(field->name, name);
-	
+	field->name = Memory_alloc(char, String_length(name) + 1);
+	String_copy(field->name, name);
+		
 	field->value = fieldValue;
-	
 	value->constructValue.fieldsSize += 1;
 	
 	return fieldValue;
 }
 
 value_T* valueConstructGetField(value_T* value, const char* name) {
-	if (value->type != VALUE_CONSTRUCT) {
-		return (void*)0;
-	}
+	IF_ERROR_RETURN_RESULT(value->type != VALUE_CONSTRUCT, "The value is not a construct.", nullptr);
 	
 	for (size_t i = 0; i < value->constructValue.fieldsSize; ++i) {
 		valueField_T* field = &value->constructValue.fields[i];
 		
-		if (strcmp(field->name, name) == 0) {
+		if (String_compare(field->name, name)) {
 			return field->value;
 		}
 	}
 	
-	return (void*)0;
+	return nullptr;
 }
 
 static array_T* arrayCopy(const array_T* source) {
-    if (source == (void*)0) {
-        return (void*)0;
-    }
+    IF_NULLPTR_RETURN_RESULT(source, "Source array is nullptr.", nullptr);
 
-    array_T* copy = calloc(1, sizeof(array_T));
+    array_T* copy = Memory_new_zero(array_T);
 
-    if (copy == (void*)0) {
-        return (void*)0;
-    }
+    IF_NULLPTR_RETURN_RESULT(copy, "Failed to allocate array copy.", nullptr);
 
     copy->size = source->size;
     copy->capacity = source->capacity;
     copy->elementType = source->elementType;
 
-    if (source->elementTypeName != (void*)0) {
-        size_t nameLength = strlen(source->elementTypeName);
+    if (source->elementTypeName != nullptr) {
+        size_t nameLength = String_length(source->elementTypeName);
+        copy->elementTypeName = Memory_alloc(char, nameLength + 1);
 
-        copy->elementTypeName = calloc(
-            nameLength + 1,
-            sizeof(char)
-        );
-
-        if (copy->elementTypeName == (void*)0) {
-            free(copy);
-            return (void*)0;
+        if (copy->elementTypeName == nullptr) {
+            Memory_free(copy);
+            return nullptr;
         }
-
-        memcpy(
-            copy->elementTypeName,
-            source->elementTypeName,
-            nameLength + 1
-        );
+        
+        Memory_copy_array(copy->elementTypeName, source->elementTypeName, char, nameLength + 1);
     }
 
     if (copy->capacity > 0) {
-        copy->elements = calloc(
-            copy->capacity,
-            sizeof(value_T*)
-        );
+        copy->elements = Memory_alloc_zero(value_T*, copy->capacity);
 
-        if (copy->elements == (void*)0) {
-            free(copy->elementTypeName);
-            free(copy);
-            return (void*)0;
+        if (copy->elements == nullptr) {
+			Memory_free(copy->elementTypeName);
+			Memory_free(copy);
+            return nullptr;
         }
     }
 
     for (size_t i = 0; i < source->size; ++i) {
         copy->elements[i] = valueCopy(source->elements[i]);
 
-        if (copy->elements[i] == (void*)0) {
+        if (copy->elements[i] == nullptr) {
             arrayFree(copy);
-            return (void*)0;
+            return nullptr;
         }
     }
 
@@ -272,9 +230,7 @@ static array_T* arrayCopy(const array_T* source) {
 }
 
 value_T* valueCopy(const value_T* value) {
-	if (value == (void*)0) {
-		return (void*)0;
-	}
+	IF_NULLPTR_RETURN_RESULT(value, "Cannot copy nullptr value.", nullptr);
 	
 	switch (value->type) {
 		case VALUE_NULL:
@@ -293,38 +249,27 @@ value_T* valueCopy(const value_T* value) {
 			return valueInitString(value->stringValue);
 
 		case VALUE_CONSTRUCT: {
-			value_T* copy = valueInitConstruct(
-				value->constructValue.name
-			);
+			value_T* copy = valueInitConstruct(value->constructValue.name);
 
 			for (size_t i = 0; i < value->constructValue.fieldsSize; ++i) {
 				valueField_T* field = &value->constructValue.fields[i];
 
-				valueConstructSetField(
-					copy,
-					field->name,
-					valueCopy(field->value)
-				);
+				valueConstructSetField(copy, field->name, valueCopy(field->value));
 			}
 
 			return copy;
 		}
-		
-		case VALUE_COLOR:
-			return valueInitColor(value->colorValue.r, value->colorValue.g, value->colorValue.b, value->colorValue.a);
 			
 		case VALUE_ARRAY: {
 			array_T* array = arrayCopy(value->arrayValue);
 			
-			if (array == (void*)0) {
-				return (void*)0;
-			}
+			IF_NULLPTR_RETURN_RESULT(array, "Array is nullptr", nullptr);
 			
 			value_T* copy = valueInit(VALUE_ARRAY);
 			
-			if (copy == (void*)0) {
+			if (copy == nullptr) {
 				arrayFree(array);
-				return (void*)0;
+				return nullptr;
 			}
 			
 			copy->arrayValue = array;
@@ -333,5 +278,5 @@ value_T* valueCopy(const value_T* value) {
 		}
 	}
 	
-	return (void*)0;
+	return nullptr;
 }

@@ -48,8 +48,6 @@ value_T* visitorVisitArrayConstructor(visitor_T* visitor, ast_T* node) {
         elementType = VALUE_STRING;
     } else if (strcmp(elementTypeName, "boolean") == 0) {
         elementType = VALUE_BOOLEAN;
-    } else if (strcmp(elementTypeName, "color") == 0) {
-		elementType = VALUE_COLOR;
 	} else if (strcmp(elementTypeName, "construct") == 0) {
 		elementType = VALUE_CONSTRUCT;
     } else {

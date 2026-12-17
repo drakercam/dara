@@ -60,13 +60,8 @@ value_T* builtinFunctionPrint(visitor_T* visitor, ast_T** args, int argsSize) {
 			case VALUE_CONSTRUCT:
 				printf("<construct> ");
 				break;
-				
-			case VALUE_COLOR:
-				printf("<color.r=%d, color.g=%d, color.b=%d, color.a=%d> ",
-					value->colorValue.r, value->colorValue.g, value->colorValue.b, value->colorValue.a);
-				break;
-		}
-
+		}	
+			
 		valueFree(value);
 	}
 	
@@ -192,9 +187,6 @@ value_T* builtinFunctionTypeof(visitor_T* visitor, ast_T* node) {
         case VALUE_BOOLEAN:  
             valueFree(value);                                                                                                                                                                                                
             return valueInitString("boolean");                                                                                                                                                                                   
-        case VALUE_COLOR:    
-            valueFree(value);                                                                                                                                                                                                
-            return valueInitString("color");
         case VALUE_CONSTRUCT:
             snprintf(
                 typeBuffer,

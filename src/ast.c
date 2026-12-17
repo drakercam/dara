@@ -1,166 +1,171 @@
 #include "include/ast.h"
 #include "include/scope.h"
+
+#include "ctools/error_handling.h"
+#include "ctools/string_handling.h"
+#include "ctools/memory_handling.h"
+
 #include <stdlib.h>
+#include <stddef.h>
 
 ast_T* astInit(int type) {
-	ast_T* ast = calloc(1, sizeof(ast_T));
+	ast_T* ast = Memory_new_zero(ast_T);
 	ast->type = type;
 	
-	ast->scope = (void*)0;
+	ast->scope = nullptr;
 	
 	// AST_VARIABLE_DEFINITION
-	ast->variableDefinitionType = (void*)0;
-	ast->variableDefinitionVariableName = (void*)0;
-	ast->variableDefinitionValue = (void*)0;
+	ast->variableDefinitionType = nullptr;
+	ast->variableDefinitionVariableName = nullptr;
+	ast->variableDefinitionValue = nullptr;
 	ast->variableDefinitionIsReference = false;
 	ast->variableDefinitionIsConstant = false;
 	
 	// AST_FUNCTION_DEFINITION
-	ast->functionDefinitionBody = (void*)0;
-	ast->functionDefinitionName = (void*)0;
-	ast->functionDefinitionArgs = (void*)0;
+	ast->functionDefinitionBody = nullptr;
+	ast->functionDefinitionName = nullptr;
+	ast->functionDefinitionArgs = nullptr;
 	ast->functionDefinitionArgsSize = 0;
-	ast->functionDefinitionReturnType = (void*)0;
+	ast->functionDefinitionReturnType = nullptr;
 	
 	// AST_CONSTRUCT_DEFINITION
-	ast->constructDefinitionName = (void*)0;
-	ast->constructDefinitionFields = (void*)0;
+	ast->constructDefinitionName = nullptr;
+	ast->constructDefinitionFields = nullptr;
 	ast->constructDefinitionFieldsSize = 0;
-	ast->constructDefinitionFieldTypes = (void*)0;
-	ast->constructDefinitionMethods = (void*)0;
+	ast->constructDefinitionFieldTypes = nullptr;
+	ast->constructDefinitionMethods = nullptr;
 	ast->constructDefinitionMethodsSize = 0;
 	
 	// AST_NAMESPACE_DEFINITION
-	ast->namespaceDefinitionName = (void*)0;
-	ast->namespaceDefinitionScope = (void*)0;
-	ast->namespaceDefinitionBody = (void*)0;
+	ast->namespaceDefinitionName = nullptr;
+	ast->namespaceDefinitionScope = nullptr;
+	ast->namespaceDefinitionBody = nullptr;
 	
 	// AST_VARIABLE
-	ast->variableName = (void*)0;
+	ast->variableName = nullptr;
 	
 	// AST_FUNCTION_CALL
-	ast->functionCallName = (void*)0;
-	ast->functionCallArguments = (void*)0;
+	ast->functionCallName = nullptr;
+	ast->functionCallArguments = nullptr;
 	ast->functionCallArgumentsSize = 0;
 	
 	// AST_ARRAY_CONSTRUCTOR
-	ast->arrayConstructorCapacity = (void*)0;
-	ast->arrayConstructorElementType = (void*)0;
+	ast->arrayConstructorCapacity = nullptr;
+	ast->arrayConstructorElementType = nullptr;
 	
 	// AST_METHOD_CALL
-	ast->methodCallConstructName = (void*)0;
-    ast->methodCallName = (void*)0;
-    ast->methodCallArguments = (void*)0;
+	ast->methodCallConstructName = nullptr;
+    ast->methodCallName = nullptr;
+    ast->methodCallArguments = nullptr;
     ast->methodCallArgumentsSize = 0;
 	
 	// AST_STRING
-	ast->stringValue = (void*) 0;
+	ast->stringValue = nullptr;
 	
 	// AST_COMPOUND
-	ast->compoundValue = (void*)0;
+	ast->compoundValue = nullptr;
 	ast->compoundSize = 0;
 	
 	// AST_RETURN
-	ast->returnValue = (void*)0;
+	ast->returnValue = nullptr;
 	
 	// AST_CONSTRUCT_INSTANTIATION
-	ast->constructInstantiationName = (void*)0;
-	ast->constructInstantiationFieldNames = (void*)0;
-	ast->constructInstantiationFieldValues = (void*)0;
+	ast->constructInstantiationName = nullptr;
+	ast->constructInstantiationFieldNames = nullptr;
+	ast->constructInstantiationFieldValues = nullptr;
 	ast->constructInstantiationFieldsSize = 0;
 	
 	// AST_MEMBER_ACCESS
-	ast->memberAccessObject = (void*)0;
-	ast->memberAccessField = (void*)0;
+	ast->memberAccessObject = nullptr;
+	ast->memberAccessField = nullptr;
 	
 	// AST_IF_STATEMENT
-	ast->ifCondition = (void*)0;
-	ast->ifBody = (void*)0;
-	ast->elseBody = (void*)0;
+	ast->ifCondition = nullptr;
+	ast->ifBody = nullptr;
+	ast->elseBody = nullptr;
 	
 	// AST_WHILE_LOOP
-	ast->whileCondition = (void*)0;
-	ast->whileBody = (void*)0;
+	ast->whileCondition = nullptr;
+	ast->whileBody = nullptr;
 	
 	// AST_ASSIGNMENT
-	ast->assignmentTarget = (void*)0;
-	ast->assignmentValue = (void*)0;
+	ast->assignmentTarget = nullptr;
+	ast->assignmentValue = nullptr;
 	ast->assignmentOperator = 0;
 	
 	// AST_FOR_LOOP
-	ast->forInitializer = (void*)0;
-	ast->forCondition = (void*)0;
-	ast->forUpdate = (void*)0;
-	ast->forBody = (void*)0;
-	ast->forScope = (void*)0;
+	ast->forInitializer = nullptr;
+	ast->forCondition = nullptr;
+	ast->forUpdate = nullptr;
+	ast->forBody = nullptr;
+	ast->forScope = nullptr;
 	
 	return ast;
 }
 
 void astFree(ast_T* ast)
 {
-    if (ast == NULL)
-        return;
+    if (ast == nullptr) return;
 
     switch (ast->type) {
         case AST_VARIABLE_DEFINITION:
-			free(ast->variableDefinitionType);
-            free(ast->variableDefinitionVariableName);
+			Memory_free(ast->variableDefinitionType);
+            Memory_free(ast->variableDefinitionVariableName);
             astFree(ast->variableDefinitionValue);
             break;
 
         case AST_FUNCTION_DEFINITION:
-            free(ast->functionDefinitionName);
+            Memory_free(ast->functionDefinitionName);
 
             for (size_t i = 0; i < ast->functionDefinitionArgsSize; ++i)
                 astFree(ast->functionDefinitionArgs[i]);
 
-            free(ast->functionDefinitionArgs);
+            Memory_free(ast->functionDefinitionArgs);
 
             astFree(ast->functionDefinitionBody);
-            free(ast->functionDefinitionReturnType);
+            Memory_free(ast->functionDefinitionReturnType);
             break;
             
         case AST_CONSTRUCT_DEFINITION:
-			free(ast->constructDefinitionName);
+			Memory_free(ast->constructDefinitionName);
 
 			for (size_t i = 0; i < ast->constructDefinitionFieldsSize; ++i) {
-				if (ast->constructDefinitionFields != NULL)
-					free(ast->constructDefinitionFields[i]);
+				if (ast->constructDefinitionFields != nullptr)
+					Memory_free(ast->constructDefinitionFields[i]);
 
-				if (ast->constructDefinitionFieldTypes != NULL)
-					free(ast->constructDefinitionFieldTypes[i]);
+				if (ast->constructDefinitionFieldTypes != nullptr)
+					Memory_free(ast->constructDefinitionFieldTypes[i]);
 			}
 			
 			for (size_t i = 0; i < ast->constructDefinitionMethodsSize; ++i) {
 				astFree(ast->constructDefinitionMethods[i]);
 			}
 
-			free(ast->constructDefinitionMethods);
+			Memory_free(ast->constructDefinitionMethods);
 	
-            free(ast->constructDefinitionFields);
-			free(ast->constructDefinitionFieldTypes);
+            Memory_free(ast->constructDefinitionFields);
+			Memory_free(ast->constructDefinitionFieldTypes);
             
 			break;
 			
 		// AST_NAMESPACE_DEFINITION
 		case AST_NAMESPACE_DEFINITION:
-			free(ast->namespaceDefinitionName);
+			Memory_free(ast->namespaceDefinitionName);
 			astFree(ast->namespaceDefinitionBody);
 			scopeFree(ast->namespaceDefinitionScope);
 			break;
 
         case AST_VARIABLE:
-            free(ast->variableName);
+            Memory_free(ast->variableName);
             break;
 
         case AST_FUNCTION_CALL:
-            free(ast->functionCallName);
+            Memory_free(ast->functionCallName);
 
             for (size_t i = 0; i < ast->functionCallArgumentsSize; ++i)
                 astFree(ast->functionCallArguments[i]);
 
-            free(ast->functionCallArguments);
+            Memory_free(ast->functionCallArguments);
             break;
             
 		case AST_METHOD_CALL:
@@ -168,14 +173,14 @@ void astFree(ast_T* ast)
 				astFree(ast->methodCallArguments[i]);
 			}
 			
-			free(ast->methodCallArguments);
-			free(ast->methodCallName);
-			free(ast->methodCallConstructName);
+			Memory_free(ast->methodCallArguments);
+			Memory_free(ast->methodCallName);
+			Memory_free(ast->methodCallConstructName);
 			
 			break;
 
         case AST_STRING:
-            free(ast->stringValue);
+            Memory_free(ast->stringValue);
             break;
 
 		case AST_NUMBER:
@@ -188,7 +193,7 @@ void astFree(ast_T* ast)
             for (size_t i = 0; i < ast->compoundSize; ++i)
                 astFree(ast->compoundValue[i]);
 
-            free(ast->compoundValue);
+            Memory_free(ast->compoundValue);
             break;
 
 		case AST_BINARY_OPERATION:
@@ -205,7 +210,7 @@ void astFree(ast_T* ast)
 			break;
 			
 		case AST_CONSTRUCT_INSTANTIATION:
-			free(ast->constructInstantiationName);
+			Memory_free(ast->constructInstantiationName);
 
 			for (size_t i = 0;
 				 i < ast->constructInstantiationFieldsSize;
@@ -214,13 +219,13 @@ void astFree(ast_T* ast)
 				astFree(ast->constructInstantiationFieldValues[i]);
 			}
 
-			free(ast->constructInstantiationFieldNames);
-			free(ast->constructInstantiationFieldValues);
+			Memory_free(ast->constructInstantiationFieldNames);
+			Memory_free(ast->constructInstantiationFieldValues);
 			break;
 			
 		case AST_MEMBER_ACCESS:
 			astFree(ast->memberAccessObject);
-			free(ast->memberAccessField);
+			Memory_free(ast->memberAccessField);
 			break;
 			
 		case AST_IF_STATEMENT:
@@ -249,21 +254,21 @@ void astFree(ast_T* ast)
 			
 		case AST_ARRAY_CONSTRUCTOR:
 			astFree(ast->arrayConstructorCapacity);
-			free(ast->arrayConstructorElementType);
+			Memory_free(ast->arrayConstructorElementType);
 			break;
 
         case AST_NOOP:
             break;
     }
 
-    free(ast);
+    Memory_free(ast);
 }
 
 void astFreeVariableDefinition(ast_T* ast) {
-	if (ast == (void*)0) {
+	if (ast == nullptr) {
 		return;
 	}
 	
-	free(ast->variableDefinitionVariableName);
-	free(ast);
+	Memory_free(ast->variableDefinitionVariableName);
+	Memory_free(ast);
 }

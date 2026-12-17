@@ -31,7 +31,6 @@ struct VALUE_STRUCT {
 		VALUE_STRING,
 		VALUE_BOOLEAN,
 		VALUE_CONSTRUCT,
-		VALUE_COLOR,
 		VALUE_ARRAY
 		
 	} type;
@@ -49,13 +48,6 @@ struct VALUE_STRUCT {
 			size_t fieldsSize;
 			
 		} constructValue;
-		
-		struct {
-			unsigned char r;
-			unsigned char g;
-			unsigned char b;
-			unsigned char a;
-		} colorValue;
 	};
 };
 
@@ -67,7 +59,6 @@ value_T* valueInitInt(int64_t number);
 value_T* valueInitFloat(double number);
 value_T* valueInitString(const char* string);
 value_T* valueInitBoolean(bool boolean);
-value_T* valueInitColor(unsigned char r, unsigned char g, unsigned char b, unsigned char a);
 
 value_T* valueInitConstruct(const char* name);
 

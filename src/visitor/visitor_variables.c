@@ -27,10 +27,6 @@ static value_T* visitorCreateDefaultValue(const char* typeName) {
         return valueInitString("");
     }
     
-    if (strcmp(typeName, "color") == 0) {
-		return valueInitColor(0,0,0,255);
-	}
-    
     if (strcmp(typeName, "array") == 0) {
 		array_T* array = calloc(1, sizeof(array_T));
 
@@ -127,10 +123,6 @@ value_T* visitorVisitVariableDefinition(visitor_T* visitor, ast_T* node) {
 		typeMatches = value->type == VALUE_ARRAY;
 	}
 	
-	else if (strcmp(declaredType, "color") == 0) {
-		typeMatches = value->type == VALUE_COLOR;
-	}
-	
 	else if (strcmp(declaredType, "auto") != 0 &&
 			 strcmp(declaredType, "construct") != 0) {
 		ast_T* constructDefinition = scopeGetQualifiedConstructDefinition(node->scope, declaredType);
@@ -177,12 +169,6 @@ value_T* visitorVisitVariable(visitor_T* visitor, ast_T* node) {
 				
 	if (var) {
 		return valueCopy(var->value);
-	}
-	
-	value_T* constant = builtinRaylibGetConstant(node->variableName);
-	
-	if (constant) {
-		return constant;
 	}
 	
 	char message[256];

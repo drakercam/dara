@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
+#include <stdio.h>
 
 // HELPERS
 
@@ -44,10 +45,7 @@ static bool arrayElementMatchesType(const array_T* array, const value_T* value) 
  * Creates a new array with the same element type as its source.
  * Capacity is at least one, even for an empty carved range.
  */
-static array_T* arrayCreateLike(
-    const array_T* source,
-    size_t capacity
-) {
+static array_T* arrayCreateLike(const array_T* source, size_t capacity) {
     if (!source) {
         return (void*)0;
     }
@@ -103,11 +101,7 @@ static array_T* arrayCreateLike(
  *
  * The caller must only free the returned value when *owned is true.
  */
-static value_T* arrayGetReadOnlyArgument(
-    visitor_T* visitor,
-    ast_T* node,
-    bool* owned
-) {
+static value_T* arrayGetReadOnlyArgument(visitor_T* visitor, ast_T* node, bool* owned) {
     if (!owned) {
         return (void*)0;
     }
@@ -116,9 +110,7 @@ static value_T* arrayGetReadOnlyArgument(
 
     value_T* value;
 
-    if (node &&
-        (node->type == AST_VARIABLE ||
-         node->type == AST_MEMBER_ACCESS)) {
+    if (node && (node->type == AST_VARIABLE || node->type == AST_MEMBER_ACCESS)) {
         value = visitorGetAssignmentTargetValue(visitor, node);
     }
     else {
@@ -458,11 +450,7 @@ value_T* builtinFunctionArrayAt(visitor_T* visitor, ast_T** args, int argsSize) 
 
     bool argumentOwned;
 
-    value_T* argument = arrayGetReadOnlyArgument(
-        visitor,
-        args[0],
-        &argumentOwned
-    );
+    value_T* argument = arrayGetReadOnlyArgument(visitor, args[0], &argumentOwned);
 
     if (!argument) {
         return NULL;

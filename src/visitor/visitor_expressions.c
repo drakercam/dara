@@ -40,7 +40,7 @@ value_T* visitorVisitBoolean(visitor_T* visitor, ast_T* node) {
  */
 
 value_T* visitorVisitCompound(visitor_T* visitor, ast_T* node) {
-	value_T* result = (void*)0;
+	value_T* result = nullptr;
 	
 	for (size_t i = 0; i < node->compoundSize; ++i) {
 		

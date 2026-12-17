@@ -462,9 +462,6 @@ value_T* visitorVisitFunctionCall(visitor_T* visitor, ast_T* node) {
 	else if (strcmp(returnType, "construct") == 0) {
 		validReturn = didReturn && result->type == VALUE_CONSTRUCT;
 	}
-	else if (strcmp(returnType, "color") == 0) {
-		validReturn = didReturn && result->type == VALUE_COLOR;
-	}
 	else {
 		validReturn = result->type == VALUE_CONSTRUCT &&
 					  result->constructValue.name != (void*)0 &&
@@ -644,9 +641,6 @@ value_T* visitorVisitMethodCall(visitor_T* visitor, ast_T* node) {
 	}
 	else if (strcmp(returnType, "construct") == 0) {
 		validReturn = didReturn && result->type == VALUE_CONSTRUCT;
-	}
-	else if (strcmp(returnType, "color") == 0) {
-		validReturn = didReturn && result->type == VALUE_COLOR;
 	}
 	else {
 		validReturn = result->type == VALUE_CONSTRUCT &&
