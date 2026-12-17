@@ -9,7 +9,6 @@
 #include <string.h>
 #include <stdbool.h>
 
-
 /*
  * Returns the root scope of a scope hierarchy.
  */
@@ -502,17 +501,6 @@ value_T* visitorVisitFunctionCall(visitor_T* visitor, ast_T* node) {
  * and construct context.
  */
 value_T* visitorVisitMethodCall(visitor_T* visitor, ast_T* node) {
-	/*
-	 * 	Handle std library funcs first
-	 */
-	
-	if (strcmp(node->methodCallConstructName, "std:array") == 0) {
-		// dispatch to std:array builtins
-		PROFILE_ARRAY_CALL();
-		
-		return visitorVisitArrayMethodCall(visitor, node);
-	}
-	
 	/*
 	 * Handle registered native methods.
 	 */

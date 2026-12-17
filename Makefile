@@ -2,7 +2,7 @@
 EXEC = dara.out
 CC = gcc
 
-CFLAGS = -std=c99 -D_POSIX_C_SOURCE=200809L
+CFLAGS = -std=c23 -D_POSIX_C_SOURCE=200809L
 
 DEBUG_FLAGS = -g -DPROFILE
 RELEASE_FLAGS = -g
@@ -19,7 +19,7 @@ LIBS = -Iinclude -lraylib -lGL -lm -lpthread -ldl -lrt -lX11
 # Default build
 all: release
 
-# Profile-enabled debug build
+# Profile-enabled debug build	
 debug: $(DEBUG_OBJS)
 	$(CC) $(DEBUG_OBJS) $(DEBUG_FLAGS) -o $(EXEC) $(LIBS)
 

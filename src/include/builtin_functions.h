@@ -59,6 +59,19 @@ value_T* builtinFunctionStringReplaceOccurences(visitor_T* visitor, ast_T** args
 value_T* builtinFunctionStringTrim(visitor_T* visitor, ast_T** args, int argsSize);
 
 /*
+ * 		Builtin Array functions
+ */ 
+ 
+value_T* builtinFunctionArraySize(visitor_T* visitor, ast_T** args, int argsSize);
+value_T* builtinFunctionArrayCapacity(visitor_T* visitor, ast_T** args, int argsSize);
+value_T* builtinFunctionArrayAdd(visitor_T* visitor, ast_T** args, int argsSize);
+value_T* builtinFunctionArrayAt(visitor_T* visitor, ast_T** args, int argsSize);
+value_T* builtinFunctionArrayCarve(visitor_T* visitor, ast_T** args, int argsSize);
+value_T* builtinFunctionArrayMend(visitor_T* visitor, ast_T** args, int argsSize);
+value_T* builtinFunctionArrayErase(visitor_T* visitor, ast_T** args, int argsSize);
+value_T* builtinFunctionArrayGrow(visitor_T* visitor, ast_T** args, int argsSize);
+
+/*
  * Builtin raylib Functions
  */
 value_T* builtinRaylibFuncInitWindow(visitor_T* visitor, ast_T** args, int argsSize);
