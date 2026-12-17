@@ -437,10 +437,7 @@ ast_T* scopeGetQualifiedConstructDefinition( scope_T* scope, const char* qualifi
             return (void*)0;
         }
 
-        char* namespaceName = calloc(
-            namespaceNameLength + 1,
-            sizeof(char)
-        );
+        char* namespaceName = calloc(namespaceNameLength + 1, sizeof(char));
 
         if (namespaceName == (void*)0) {
             return (void*)0;

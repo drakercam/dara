@@ -1,0 +1,32 @@
+namespace std {
+    construct stack {
+        int top;
+        int size;
+        int capacity;
+        array backing;
+        
+        func init() -> noval {
+            
+        }
+        
+        func push(stack& s, auto value) -> noval {
+            
+        }
+        
+        func pop(stack& s) -> auto {
+            
+        }
+        
+        func top(stack s) -> auto {
+            return std:array.at(s.top);
+        }
+        
+        func size(stack s) -> int {
+            return std:array.size(s.backing);
+        }
+    }
+
+    construct queue {
+        
+    }
+}

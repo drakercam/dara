@@ -237,7 +237,7 @@ func benchmarkEmptyCalls() -> noval {
         empty();
     }
 
-    Util.timer_end();
+    std:timer.end();
     std:print("");
 }
 
