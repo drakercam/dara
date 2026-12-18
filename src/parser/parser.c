@@ -202,14 +202,15 @@ static bool parserLooksLikeAssignment(parser_T* parser) {
 }
 
 
-parser_T* parserInit(lexer_T* lexer) {
+parser_T* parserInit(lexer_T* lexer, moduleRegistry_T* modules) {
 	parser_T* parser = calloc(1, sizeof(parser_T));
 	parser->lexer = lexer;
+	parser->modules = modules;
 	parser->currentToken = lexerGetNextToken(lexer);
 	parser->previousToken = (void*)0;
-	
+
 	parser->scope = scopeInit();
-	
+
 	return parser;
 }
 
@@ -293,6 +294,10 @@ ast_T* parserParse(parser_T* parser, scope_T* scope) {
 }
 
 ast_T* parserParseStatement(parser_T* parser, scope_T* scope) {
+	if (parser->currentToken->type == TOKEN_AT) {
+		return parserParseImport(parser);
+	}
+	
     if (parser->currentToken->type == TOKEN_ID) {
 		
         const char* value = parser->currentToken->value;
@@ -341,6 +346,36 @@ ast_T* parserParseStatement(parser_T* parser, scope_T* scope) {
     }
 
     return parserParseBooleanExpression(parser, scope);
+}
+
+ast_T* parserParseImport(parser_T* parser) {
+	parserEat(parser, TOKEN_AT);
+
+	if (parser->currentToken->type != TOKEN_ID ||
+		!String_compare(parser->currentToken->value, "import")) {
+		parserReportError(parser, "E1107", "Expected 'import' after '@'.");
+		exit(1);
+	}
+
+	parserEat(parser, TOKEN_ID);
+	parserEat(parser, TOKEN_LEFTPAREN);
+
+	if (parser->currentToken->type != TOKEN_STRING) {
+		parserReportError(parser, "E1108", "Expected a module name string in import directive.");
+		exit(1);
+	}
+
+	const char* moduleName = parser->currentToken->value;
+
+	if (!moduleRegistryImport(parser->modules, moduleName)) {
+		parserReportError(parser, "E1109", "Failed to import module.");
+		exit(1);
+	}
+
+	parserEat(parser, TOKEN_STRING);
+	parserEat(parser, TOKEN_RIGHTPAREN);
+
+	return astInit(AST_NOOP);
 }
 
 static void parserRegisterFunctionDefinition(scope_T* scope, ast_T* statement, ast_T* compound) {
@@ -486,9 +521,46 @@ static void parserParseMethodCallArguments(parser_T* parser, scope_T* scope, ast
 static ast_T* parserParseQualifiedExpression(parser_T* parser, scope_T* scope, sourceLocation_T location) {
 	char* qualifiedName = parserParseQualifiedFunctionName(parser);
 	
-	if (String_compare(qualifiedName, "std:array") && parser->currentToken->type == TOKEN_LEFTPAREN) {
+	bool isBuiltinNamespace = String_compare_n(qualifiedName, "std:", 4);
+
+	// Parse dotted builtin module functions, e.g. std:array.capacity.
+	if (isBuiltinNamespace && parser->currentToken->type == TOKEN_DOT) {
+		parserEat(parser, TOKEN_DOT);
+
+		if (parser->currentToken->type != TOKEN_ID) {
+			parserReportError(parser, "E1120", "Expected a function name after '.'.");
+			Memory_free(qualifiedName);
+			exit(1);
+		}
+
+		const char* segment = parser->currentToken->value;
+		size_t segmentLength = String_length(segment);
+
+		char* expandedName = Memory_realloc(
+			qualifiedName,
+			String_length(qualifiedName) + segmentLength + 2
+		);
+
+		if (expandedName == nullptr) {
+			LOG_ERROR("Failed to allocate qualified function name");
+			Memory_free(qualifiedName);
+			exit(1);
+		}
+
+		qualifiedName = expandedName;
+
+		size_t nameLength = String_length(qualifiedName);
+		qualifiedName[nameLength] = '.';
+		Memory_copy(qualifiedName + nameLength + 1, segment, segmentLength + 1);
+
+		parserEat(parser, TOKEN_ID);
+	}
+	
+	// A qualified name followed by '[' is a generic type constructor.
+	if (parser->currentToken->type == TOKEN_LEFTBRACKET) {
+		ast_T* constructor = parserParseTypeConstructor(parser, scope, qualifiedName, location);
 		Memory_free(qualifiedName);
-		return parserParseArrayConstructor(parser, scope, location);
+		return constructor;
 	}
 
 	// A qualified name followed by '(' is a function call.
@@ -498,8 +570,6 @@ static ast_T* parserParseQualifiedExpression(parser_T* parser, scope_T* scope, s
 		return functionCall;
 	}
 	
-	bool isBuiltinNamespace = String_compare_n(qualifiedName, "std:", 4);
-
 	if (scopeGetQualifiedConstructDefinition(scope, qualifiedName) == nullptr && !isBuiltinNamespace) {
 		ast_T* variable = astInit(AST_VARIABLE);
 		

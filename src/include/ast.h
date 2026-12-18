@@ -15,7 +15,7 @@ typedef struct AST_STRUCT {
 		AST_NAMESPACE_DEFINITION,
 		AST_VARIABLE,
 		AST_FUNCTION_CALL,
-		AST_ARRAY_CONSTRUCTOR,
+		AST_TYPE_CONSTRUCTOR,
 		AST_METHOD_CALL,
 		AST_STRING,
 		AST_COMPOUND,
@@ -63,9 +63,18 @@ typedef struct AST_STRUCT {
 	struct AST_STRUCT** functionCallArguments;
 	size_t functionCallArgumentsSize;
 	
-	// AST_ARRAY_CONSTRUCTOR
-	struct AST_STRUCT* arrayConstructorCapacity;
-	char* arrayConstructorElementType;
+	// AST_TYPE_CONSTRUCTOR
+	char* typeConstructorName;
+	// Positional arguments
+	ast_T** typeConstructorArguments;
+	size_t typeConstructorArgumentsSize;
+	// Named field initializers
+	char** typeConstructorFieldNames;
+	ast_T** typeConstructorFieldValues;
+	size_t typeConstructorFieldsSize;
+	// Generic type arguments
+	char** typeConstructorTypeArguments;
+	size_t typeConstructorTypeArgumentsSize;
 	
 	// AST_METHOD_CALL
 	char* methodCallConstructName;

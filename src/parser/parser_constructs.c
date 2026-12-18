@@ -97,15 +97,6 @@
         parserEat(parser, TOKEN_ID);
     }
 
-    // Validate the complete path, including every nested namespace.
-    if (scopeGetQualifiedConstructDefinition(scope, name) == nullptr) {
-		char message[256];
-		snprintf(message, sizeof(message), "Unknown construct '%s'.", name);
-		parserReportError(parser, "E1109", message);
-		Memory_free(name);
-		exit(1);
-    }
-
     return name;
 }
 
@@ -270,78 +261,85 @@
  */
 
 ast_T* parserParseConstructInstantiation(parser_T* parser, scope_T* scope) {
-    ast_T* ast = astInit(AST_CONSTRUCT_INSTANTIATION);
-    ast->scope = scope;
+	ast_T* ast = astInit(AST_TYPE_CONSTRUCTOR);
+	ast->scope = scope;
 
-    parserEat(parser, TOKEN_ID); // consume "construct"
+	parserEat(parser, TOKEN_ID); // consume "construct"
 
-    ast->constructInstantiationName = parserParseQualifiedConstructName(parser, scope);
+	ast->typeConstructorName = parserParseQualifiedConstructName(parser, scope);
 
-    parserEat(parser, TOKEN_LEFTPAREN);
+	parserEat(parser, TOKEN_LEFTPAREN);
 
-    if (parser->currentToken->type != TOKEN_RIGHTPAREN) {
-        while (true) {
-            // Each initializer starts with a dot.
-            parserEat(parser, TOKEN_DOT);
+	if (parser->currentToken->type != TOKEN_RIGHTPAREN) {
+		while (true) {
+			// Each initializer starts with a dot.
+			parserEat(parser, TOKEN_DOT);
 
-            if (parser->currentToken->type != TOKEN_ID) {
+			if (parser->currentToken->type != TOKEN_ID) {
 				parserReportError(parser, "E1113", "Expected a field name after '.'.");
 				astFree(ast);
 				exit(1);
-            }
-			
+			}
+
 			char* fieldName = Memory_alloc_zero(char, String_length(parser->currentToken->value) + 1);
 
-            if (fieldName == nullptr) {
-                LOG_ERROR("Failed to allocate initializer field name");
-                astFree(ast);
-                exit(1);
-            }
+			if (fieldName == nullptr) {
+				LOG_ERROR("Failed to allocate initializer field name");
+				astFree(ast);
+				exit(1);
+			}
 
-            String_copy(fieldName, parser->currentToken->value);
-            parserEat(parser, TOKEN_ID);
-            parserEat(parser, TOKEN_EQUALS);
+			String_copy(fieldName, parser->currentToken->value);
+			parserEat(parser, TOKEN_ID);
+			parserEat(parser, TOKEN_EQUALS);
 
-            ast_T* fieldValue = parserParseBooleanExpression(parser, scope);
+			ast_T* fieldValue = parserParseBooleanExpression(parser, scope);
 
-            size_t newSize = ast->constructInstantiationFieldsSize + 1;
-			
-			char** newNames = Memory_realloc(ast->constructInstantiationFieldNames, newSize);
+			if (fieldValue == nullptr) {
+				Memory_free(fieldName);
+				astFree(ast);
+				return nullptr;
+			}
 
-            if (newNames == nullptr) {
-                LOG_ERROR("Failed to allocate initializer names");
-                Memory_free(fieldName);
-                astFree(fieldValue);
-                astFree(ast);
-                exit(1);
-            }
+			size_t newSize = ast->typeConstructorFieldsSize + 1;
 
-            ast->constructInstantiationFieldNames = newNames;
-			
-			ast_T** newValues = Memory_realloc(ast->constructInstantiationFieldValues, newSize);
+			char** newNames = Memory_realloc(ast->typeConstructorFieldNames, newSize);
 
-            if (newValues == nullptr) {
-                LOG_ERROR("Failed to allocate initializer values");
-                Memory_free(fieldName);
-                astFree(fieldValue);
-                astFree(ast);
-                exit(1);
-            }
+			if (newNames == nullptr) {
+				LOG_ERROR("Failed to allocate initializer names");
+				Memory_free(fieldName);
+				astFree(fieldValue);
+				astFree(ast);
+				exit(1);
+			}
 
-            ast->constructInstantiationFieldValues = newValues;
-            ast->constructInstantiationFieldNames[newSize - 1] = fieldName;
-            ast->constructInstantiationFieldValues[newSize - 1] = fieldValue;
-            ast->constructInstantiationFieldsSize = newSize;
+			ast->typeConstructorFieldNames = newNames;
 
-            if (parser->currentToken->type != TOKEN_COMMA) {
-                break;
-            }
+			ast_T** newValues = Memory_realloc(ast->typeConstructorFieldValues, newSize);
 
-            parserEat(parser, TOKEN_COMMA);
-        }
-    }
+			if (newValues == nullptr) {
+				LOG_ERROR("Failed to allocate initializer values");
+				Memory_free(fieldName);
+				astFree(fieldValue);
+				astFree(ast);
+				exit(1);
+			}
 
-    parserEat(parser, TOKEN_RIGHTPAREN);
+			ast->typeConstructorFieldValues = newValues;
 
-    return ast;
+			ast->typeConstructorFieldNames[newSize - 1] = fieldName;
+			ast->typeConstructorFieldValues[newSize - 1] = fieldValue;
+			ast->typeConstructorFieldsSize = newSize;
+
+			if (parser->currentToken->type != TOKEN_COMMA) {
+				break;
+			}
+
+			parserEat(parser, TOKEN_COMMA);
+		}
+	}
+
+	parserEat(parser, TOKEN_RIGHTPAREN);
+
+	return ast;
 }

@@ -6,6 +6,8 @@
 #include <stdbool.h>
 #include <time.h>
 
+typedef struct MODULE_REGISTRY_STRUCT moduleRegistry_T;
+
 typedef struct VISITOR_STRUCT {
 	bool shouldReturn;
 	ast_T* currentMethod;
@@ -15,6 +17,9 @@ typedef struct VISITOR_STRUCT {
 	
 	struct timespec timerStart;
 	bool timerStarted;
+	
+	// track the modules for which are defined
+	moduleRegistry_T* modules;
 	
 } visitor_T;
 
@@ -27,7 +32,8 @@ value_T* visitorVisitIfStatement(visitor_T* visitor, ast_T* node);
 value_T* visitorVisitWhileLoop(visitor_T* visitor, ast_T* node);
 value_T* visitorVisitForLoop(visitor_T* visitor, ast_T* node);
 bool visitorArgumentMatchesType(ast_T* parameter, value_T* argument);
-void visitorReportDiagnostic(visitor_T* visitor, ast_T* node, const char* code, const char* message);
+void visitorReportDiagnostic(visitor_T* visitor, const ast_T* node, const char* code, const char* message);
+value_T* visitorConstructNativeArray(visitor_T* visitor, const ast_T* node);
 
 /*
  * Evaluates a string literal.
@@ -71,7 +77,7 @@ value_T* visitorCreateDefaultConstruct(visitor_T* visitor, scope_T* scope, ast_T
  * applies the explicitly provided field initializers.
  */
 
-value_T* visitorVisitConstructInstantiation(visitor_T* visitor, ast_T* node);
+value_T* visitorVisitDaraConstruct(visitor_T* visitor, ast_T* node);
 
 /*
  * Creates an array with a specified capacity and element type.

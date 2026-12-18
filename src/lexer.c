@@ -133,6 +133,12 @@ token_T* lexerGetNextToken(lexer_T* lexer) {
 			case ')':
 				return lexerAdvanceWithToken(lexer, tokenInit(TOKEN_RIGHTPAREN, lexerGetCurrCharAsStr(lexer)));
 				break;
+			case '[':
+				return lexerAdvanceWithToken(lexer, tokenInit(TOKEN_LEFTBRACKET, lexerGetCurrCharAsStr(lexer)));
+				break;
+			case ']':
+				return lexerAdvanceWithToken(lexer, tokenInit(TOKEN_RIGHTBRACKET, lexerGetCurrCharAsStr(lexer)));
+				break;
 			case '{':
 				return lexerAdvanceWithToken(lexer, tokenInit(TOKEN_LEFTBRACE, lexerGetCurrCharAsStr(lexer)));
 				break;
@@ -148,8 +154,9 @@ token_T* lexerGetNextToken(lexer_T* lexer) {
 			case '%':
 				return lexerAdvanceWithToken(lexer, tokenInit(TOKEN_MODULUS, lexerGetCurrCharAsStr(lexer)));
 				break;
-			
-				
+			case '@':
+				return lexerAdvanceWithToken(lexer, tokenInit(TOKEN_AT, lexerGetCurrCharAsStr(lexer)));
+				break;		
 			case '+':
 				if (Char_is_char(lexer->contents[lexer->index + 1], '=')) {	// += operator
 					char* value = lexerBuildValue('+', '=');

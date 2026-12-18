@@ -49,9 +49,15 @@ ast_T* astInit(int type) {
 	ast->functionCallArguments = nullptr;
 	ast->functionCallArgumentsSize = 0;
 	
-	// AST_ARRAY_CONSTRUCTOR
-	ast->arrayConstructorCapacity = nullptr;
-	ast->arrayConstructorElementType = nullptr;
+	// AST_TYPE_CONSTRUCTOR
+	ast->typeConstructorName = nullptr;
+	ast->typeConstructorArguments = nullptr;
+	ast->typeConstructorArgumentsSize = 0;
+	ast->typeConstructorFieldNames = nullptr;
+	ast->typeConstructorFieldValues = nullptr;
+	ast->typeConstructorFieldsSize = 0;
+	ast->typeConstructorTypeArguments = nullptr;
+	ast->typeConstructorTypeArgumentsSize = 0;
 	
 	// AST_METHOD_CALL
 	ast->methodCallConstructName = nullptr;
@@ -252,9 +258,28 @@ void astFree(ast_T* ast)
 			scopeFree(ast->forScope);
 			break;
 			
-		case AST_ARRAY_CONSTRUCTOR:
-			astFree(ast->arrayConstructorCapacity);
-			Memory_free(ast->arrayConstructorElementType);
+		case AST_TYPE_CONSTRUCTOR:
+			Memory_free(ast->typeConstructorName);
+
+			for (size_t i = 0; i < ast->typeConstructorArgumentsSize; ++i) {
+				astFree(ast->typeConstructorArguments[i]);
+			}
+
+			Memory_free(ast->typeConstructorArguments);
+
+			for (size_t i = 0; i < ast->typeConstructorFieldsSize; ++i) {
+				Memory_free(ast->typeConstructorFieldNames[i]);
+				astFree(ast->typeConstructorFieldValues[i]);
+			}
+
+			Memory_free(ast->typeConstructorFieldNames);
+			Memory_free(ast->typeConstructorFieldValues);
+
+			for (size_t i = 0; i < ast->typeConstructorTypeArgumentsSize; ++i) {
+				Memory_free(ast->typeConstructorTypeArguments[i]);
+			}
+
+			Memory_free(ast->typeConstructorTypeArguments);
 			break;
 
         case AST_NOOP:

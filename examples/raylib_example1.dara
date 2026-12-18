@@ -1,3 +1,6 @@
+@import("rl");
+@import("std:array");
+
 construct Window {
 	int width;
 	int height;
@@ -45,7 +48,7 @@ func main() -> noval {
     window.title = "example";
     Window.init(window);
     
-    array rectangles = std:array(4) -> Rectangle;
+    array rectangles = std:array[Rectangle](4);
     std:array.add(rectangles, construct Rectangle(.x = 100, .y = 100, .sizeX = 200, .sizeY = 200));
     std:array.add(rectangles, construct Rectangle(.x = 300, .y = 300, .sizeX = 150, .sizeY = 180));
     std:array.add(rectangles, construct Rectangle(.x = 600, .y = 100, .sizeX = 100, .sizeY = 125));

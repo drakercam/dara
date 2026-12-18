@@ -5,6 +5,7 @@
 #include "../include/builtin_functions.h"
 #include "../include/diagnostic.h"
 #include "../include/profiler.h"
+#include "../include/module.h"
 
 #include "../ctools/memory_handling.h"
 #include "../ctools/error_handling.h"
@@ -54,8 +55,22 @@ value_T* visitorVisit(visitor_T* visitor, ast_T* node) {
 			break;
 			
 		case AST_CONSTRUCT_INSTANTIATION:
-			return visitorVisitConstructInstantiation(visitor, node);
+			return visitorVisitDaraConstruct(visitor, node);
 			break;
+			
+		case AST_TYPE_CONSTRUCTOR: {
+			nativeType_T* nativeType = moduleRegistryGetNativeType(visitor->modules, node->typeConstructorName);
+
+			if (nativeType != nullptr) {
+				if (nativeType->construct != nullptr) {
+					return nativeType->construct(visitor, node);
+				}
+
+				return valueInitNative(nativeType, nullptr);
+			}
+
+			return visitorVisitDaraConstruct(visitor, node);
+		}
 		
 		case AST_VARIABLE:
 			return visitorVisitVariable(visitor, node);
@@ -63,10 +78,6 @@ value_T* visitorVisit(visitor_T* visitor, ast_T* node) {
 			
 		case AST_FUNCTION_CALL:
 			return visitorVisitFunctionCall(visitor, node);
-			break;
-			
-		case AST_ARRAY_CONSTRUCTOR:
-			return visitorVisitArrayConstructor(visitor, node);
 			break;
 			
 		case AST_METHOD_CALL:
@@ -178,8 +189,8 @@ bool visitorArgumentMatchesType(ast_T* parameter, value_T* argument) {
         return argument->type == VALUE_STRING;
     }
     
-    if (String_compare(type, "array")) {
-		return argument->type == VALUE_ARRAY;
+    if (argument->type == VALUE_NATIVE && argument->nativeValue.type != nullptr) {
+		return String_compare(type, argument->nativeValue.type->name);
 	}
 	
 	if (String_compare(type, "bool")) {
@@ -194,7 +205,7 @@ bool visitorArgumentMatchesType(ast_T* parameter, value_T* argument) {
     return false;
 }
 
-void visitorReportDiagnostic(visitor_T* visitor, ast_T* node, const char* code, const char* message) {
+void visitorReportDiagnostic(visitor_T* visitor, const ast_T* node, const char* code, const char* message) {
 	sourceLocation_T location = {0};
 
 	if (node) {

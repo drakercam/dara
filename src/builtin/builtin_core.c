@@ -138,7 +138,7 @@ value_T* builtinFunctionAdd(visitor_T* visitor, ast_T** args, int argsSize) {
 value_T* builtinFunctionTypeof(visitor_T* visitor, ast_T* node) {
 	if (node->type != AST_VARIABLE && node->type != AST_MEMBER_ACCESS &&                                                                                                                                                         
         node->type != AST_FUNCTION_CALL && node->type != AST_METHOD_CALL &&                                                                                                                                                      
-        node->type != AST_ARRAY_CONSTRUCTOR && node->type != AST_NUMBER &&                                                                                                                                                       
+        node->type != AST_TYPE_CONSTRUCTOR && node->type != AST_NUMBER &&                                                                                                                                                       
         node->type != AST_STRING && node->type != AST_BOOLEAN) 
     {                                                                                                                                                                 
         visitorReportDiagnostic(visitor, node, "E2012", "typeof expects an expression.");                                                                                                                                        
@@ -157,17 +157,6 @@ value_T* builtinFunctionTypeof(visitor_T* visitor, ast_T* node) {
 		valueFree(value);
 		return (void*)0;
 	}
-	
-	const char* typeNames[] = {                                                                                                                                                                                                  
-        "noval",                                                                                                                                                                                                                  
-        "int",                                                                                                                                                                                                                   
-        "float",                                                                                                                                                                                                                 
-        "string",                                                                                                                                                                                                                
-        "boolean",                                                                                                                                                                                                               
-        "construct",                                                                                                                                                                                                             
-        "color",                                                                                                                                                                                                                 
-        "array"                                                                                                                                                                                                                  
-    };
     
     char typeBuffer[256];
 
@@ -197,17 +186,17 @@ value_T* builtinFunctionTypeof(visitor_T* visitor, ast_T* node) {
                     : "unknown"
             );
             break;
-
-        case VALUE_ARRAY:
-            snprintf(
-                typeBuffer,
-                sizeof(typeBuffer),
-                "array '%s'",
-                value->arrayValue && value->arrayValue->elementTypeName
-                    ? value->arrayValue->elementTypeName
-                    : "unknown"
-            );
-            break;
+            
+		case VALUE_NATIVE:
+			snprintf(
+				typeBuffer,
+				sizeof(typeBuffer),
+				"%s",
+				value->nativeValue.type && value->nativeValue.type->name
+					? value->nativeValue.type->name
+					: "unknown"
+			);
+			break;
 
         default:
             visitorReportDiagnostic(
@@ -226,7 +215,7 @@ value_T* builtinFunctionTypeof(visitor_T* visitor, ast_T* node) {
     return result;
 }
 
-void builtinRegisterCore(scope_T* scope) {
-	scopeRegisterNativeFunction(scope, "std:print", builtinFunctionPrint);
-	scopeRegisterNativeFunction(scope, "std:typeof", builtinFunctionTypeofAdapter);
+void builtinRegisterCore(module_T* module) {
+	scopeRegisterNativeFunction(module->scope, "print", builtinFunctionPrint);
+	scopeRegisterNativeFunction(module->scope, "typeof", builtinFunctionTypeofAdapter);
 }

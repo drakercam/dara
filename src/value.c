@@ -1,6 +1,7 @@
 #include "include/value.h"
 #include "include/builtin_functions.h"
 #include "include/profiler.h"
+#include "include/native_type.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -20,18 +21,6 @@ value_T* valueInit(int type) {
 	value->type = type;
 	
 	return value;
-}
-
-void arrayFree(array_T* array) {
-    IF_NULLPTR_RETURN(array, "Array is null");
-
-    for (size_t i = 0; i < array->size; ++i) {
-        valueFree(array->elements[i]);
-    }
-	
-	Memory_free(array->elements);
-	Memory_free(array->elementTypeName);
-	Memory_free(array);
 }
 
 static void valueFreeContents(value_T* value) {
@@ -62,8 +51,12 @@ static void valueFreeContents(value_T* value) {
 			Memory_free(value->constructValue.fields);
             break;
             
-		case VALUE_ARRAY:
-			arrayFree(value->arrayValue);
+        case VALUE_NATIVE:
+			if (value->nativeValue.type->destroy != nullptr) {
+				value->nativeValue.type->destroy(value->nativeValue.data);
+			} else {
+				Memory_free(value->nativeValue.data);
+			}
 			break;
     }
 }
@@ -139,6 +132,36 @@ value_T* valueInitConstruct(const char* name) {
     return value;
 }
 
+value_T* valueInitNative(const nativeType_T* type, const void* data) {
+	IF_NULLPTR_RETURN_RESULT(type, "Native type is nullptr.", nullptr);
+
+	value_T* value = valueInit(VALUE_NULL);
+
+	void* nativeData = nullptr;
+
+	if (data != nullptr && type->copy != nullptr) {
+		nativeData = type->copy(data);
+	} else {
+		nativeData = Memory_alloc_zero(char, type->size);
+
+		if (nativeData != nullptr && data != nullptr) {
+			Memory_copy(nativeData, data, type->size);
+		}
+	}
+
+	if (nativeData == nullptr) {
+		LOG_ERROR("Failed to allocate native value data");
+		valueFree(value);
+		return nullptr;
+	}
+
+	value->type = VALUE_NATIVE;
+	value->nativeValue.type = type;
+	value->nativeValue.data = nativeData;
+
+	return value;
+}
+
 value_T* valueConstructSetField(value_T* value, const char* name, value_T* fieldValue) {
 	IF_ERROR_RETURN_RESULT(value->type != VALUE_CONSTRUCT, "Value is not a construct.", nullptr);
 	
@@ -184,51 +207,6 @@ value_T* valueConstructGetField(value_T* value, const char* name) {
 	return nullptr;
 }
 
-static array_T* arrayCopy(const array_T* source) {
-    IF_NULLPTR_RETURN_RESULT(source, "Source array is nullptr.", nullptr);
-
-    array_T* copy = Memory_new_zero(array_T);
-
-    IF_NULLPTR_RETURN_RESULT(copy, "Failed to allocate array copy.", nullptr);
-
-    copy->size = source->size;
-    copy->capacity = source->capacity;
-    copy->elementType = source->elementType;
-
-    if (source->elementTypeName != nullptr) {
-        size_t nameLength = String_length(source->elementTypeName);
-        copy->elementTypeName = Memory_alloc(char, nameLength + 1);
-
-        if (copy->elementTypeName == nullptr) {
-            Memory_free(copy);
-            return nullptr;
-        }
-        
-        Memory_copy_array(copy->elementTypeName, source->elementTypeName, char, nameLength + 1);
-    }
-
-    if (copy->capacity > 0) {
-        copy->elements = Memory_alloc_zero(value_T*, copy->capacity);
-
-        if (copy->elements == nullptr) {
-			Memory_free(copy->elementTypeName);
-			Memory_free(copy);
-            return nullptr;
-        }
-    }
-
-    for (size_t i = 0; i < source->size; ++i) {
-        copy->elements[i] = valueCopy(source->elements[i]);
-
-        if (copy->elements[i] == nullptr) {
-            arrayFree(copy);
-            return nullptr;
-        }
-    }
-
-    return copy;
-}
-
 value_T* valueCopy(const value_T* value) {
 	IF_NULLPTR_RETURN_RESULT(value, "Cannot copy nullptr value.", nullptr);
 	
@@ -247,6 +225,9 @@ value_T* valueCopy(const value_T* value) {
 
 		case VALUE_STRING:
 			return valueInitString(value->stringValue);
+			
+		case VALUE_NATIVE:
+			return valueInitNative(value->nativeValue.type, value->nativeValue.data);
 
 		case VALUE_CONSTRUCT: {
 			value_T* copy = valueInitConstruct(value->constructValue.name);
@@ -257,23 +238,6 @@ value_T* valueCopy(const value_T* value) {
 				valueConstructSetField(copy, field->name, valueCopy(field->value));
 			}
 
-			return copy;
-		}
-			
-		case VALUE_ARRAY: {
-			array_T* array = arrayCopy(value->arrayValue);
-			
-			IF_NULLPTR_RETURN_RESULT(array, "Array is nullptr", nullptr);
-			
-			value_T* copy = valueInit(VALUE_ARRAY);
-			
-			if (copy == nullptr) {
-				arrayFree(array);
-				return nullptr;
-			}
-			
-			copy->arrayValue = array;
-			
 			return copy;
 		}
 	}

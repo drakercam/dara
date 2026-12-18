@@ -1,10 +1,15 @@
 #include "../include/visitor.h"
 #include "../include/scope.h"
 #include "../include/value.h"
+#include "../include/module.h"
 
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
+#include <stddef.h>
+
+#include "../ctools/memory_handling.h"
+#include "../ctools/error_handling.h"
+#include "../ctools/string_handling.h"
 
 /*
  * Recursively creates a construct with default values for its fields.
@@ -57,57 +62,8 @@ value_T* visitorCreateDefaultConstruct(visitor_T* visitor, scope_T* scope, ast_T
         else if (strcmp(fieldType, "auto") == 0) {
             fieldValue = valueInit(VALUE_NULL);
         }
-        else if (strcmp(fieldType, "array") == 0) {
-			array_T* array = calloc(1, sizeof(array_T));
-			
-			if (!array) {
-				visitorReportDiagnostic(visitor, definition, "E2015", "Failed to allocate default array field.");
-				valueFree(instance);
-				return (void*)0;
-			}
-			
-			array->capacity = 1;
-			array->size = 0;
-			array->elementType = VALUE_NULL;
-			
-			array->elements = calloc(array->capacity, sizeof(value_T*));
-			
-			if (!array->elements) {
-				visitorReportDiagnostic(visitor, definition, "E2015", "Failed to allocate default array elements.");
-				free(array);
-				valueFree(instance);
-				return (void*)0;
-			}
-			
-			array->elementTypeName = calloc(5, sizeof(char));
-			
-			if (!array->elementTypeName) {
-				visitorReportDiagnostic(visitor, definition, "E2015", "Failed to allocate default array element type.");
-				free(array->elements);
-				free(array);
-				valueFree(instance);
-				return (void*)0;
-			}
-			
-			strcpy(array->elementTypeName, "auto");
-			
-			fieldValue = valueInit(VALUE_ARRAY);
-			
-			if (!fieldValue) {
-				free(array->elementTypeName);
-				free(array->elements);
-				free(array);
-				
-				visitorReportDiagnostic(visitor, definition, "E2015", "Failed to allocate default array value.");
-				valueFree(instance);
-				return (void*)0;
-			}
-			
-			fieldValue->arrayValue = array;
-		}
         else {
-            ast_T* nestedDefinition =
-                scopeGetConstructDefinition(scope, fieldType);
+            ast_T* nestedDefinition = moduleRegistryGetConstructDefinition(visitor->modules, scope, fieldType);
 
             if (!nestedDefinition) {
                 visitorReportDiagnostic(visitor, definition, "E2014", "Unknown construct field type.");
@@ -147,11 +103,8 @@ value_T* visitorCreateDefaultConstruct(visitor_T* visitor, scope_T* scope, ast_T
  * applies the explicitly provided field initializers.
  */
 
-value_T* visitorVisitConstructInstantiation(visitor_T* visitor, ast_T* node) {
-    ast_T* definition = scopeGetQualifiedConstructDefinition(
-        node->scope,
-        node->constructInstantiationName
-    );
+value_T* visitorVisitDaraConstruct(visitor_T* visitor, ast_T* node) {
+    ast_T* definition = moduleRegistryGetConstructDefinition(visitor->modules, node->scope, node->typeConstructorName);
 
     if (!definition) {
         visitorReportDiagnostic(visitor, node, "E2016", "Undefined construct.");
@@ -166,7 +119,7 @@ value_T* visitorVisitConstructInstantiation(visitor_T* visitor, ast_T* node) {
 	
 	free(instance->constructValue.name);
 
-	instance->constructValue.name = calloc(strlen(node->constructInstantiationName) + 1, sizeof(char));
+	instance->constructValue.name = calloc(strlen(node->typeConstructorName) + 1, sizeof(char));
 
 	if (!instance->constructValue.name) {
 		visitorReportDiagnostic(visitor, node, "E2019", "Failed to allocate instance name.");
@@ -174,16 +127,16 @@ value_T* visitorVisitConstructInstantiation(visitor_T* visitor, ast_T* node) {
 		return (void*)0;
 	}
 
-	strcpy(instance->constructValue.name, node->constructInstantiationName);
+	strcpy(instance->constructValue.name, node->typeConstructorName);
 
     // Apply the explicitly provided initializers.
-    for (size_t i = 0; i < node->constructInstantiationFieldsSize; ++i) {
-        char* fieldName = node->constructInstantiationFieldNames[i];
-        ast_T* fieldExpression = node->constructInstantiationFieldValues[i];
+    for (size_t i = 0; i < node->typeConstructorFieldsSize; ++i) {
+        char* fieldName = node->typeConstructorFieldNames[i];
+        ast_T* fieldExpression = node->typeConstructorFieldValues[i];
         
 		// Reject duplicate initializers.
 		for (size_t j = 0; j < i; ++j) {
-			if (strcmp(node->constructInstantiationFieldNames[j], fieldName) == 0) {
+			if (strcmp(node->typeConstructorFieldNames[j], fieldName) == 0) {
 				visitorReportDiagnostic(visitor, node, "E2017", "Duplicate field initializer in construct instantiation.");
 				valueFree(instance);
 				return (void*)0;
@@ -228,13 +181,11 @@ value_T* visitorVisitConstructInstantiation(visitor_T* visitor, ast_T* node) {
 		else if (strcmp(declaredType, "string") == 0) {
 			typeMatches = fieldValue->type == VALUE_STRING;
 		}
-		else if (strcmp(declaredType, "array") == 0) {
-			typeMatches = fieldValue->type == VALUE_ARRAY;
+		else if (fieldValue->type == VALUE_NATIVE) {
+			typeMatches = fieldValue->nativeValue.type != nullptr && strcmp(fieldValue->nativeValue.type->name, declaredType) == 0;
 		}
 		else {
-			typeMatches = fieldValue->type == VALUE_CONSTRUCT && 
-						  fieldValue->constructValue.name && 
-						  strcmp(fieldValue->constructValue.name, declaredType) == 0;
+			typeMatches = fieldValue->type == VALUE_CONSTRUCT &&  fieldValue->constructValue.name &&  strcmp(fieldValue->constructValue.name, declaredType) == 0;
 		}
 
 		if (!typeMatches) {

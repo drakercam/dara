@@ -88,18 +88,19 @@ ast_T* parserParseMultiplicationDivision(parser_T* parser, scope_T* scope) {
 ast_T* parserParseBooleanExpression(parser_T* parser, scope_T* scope) {
 	ast_T* left = parserParseAdditionSubtraction(parser, scope);
 
-	while (parser->currentToken->type == TOKEN_EQUAL_EQUAL ||  parser->currentToken->type == TOKEN_LESS ||
+	while (parser->currentToken->type == TOKEN_EQUAL_EQUAL || parser->currentToken->type == TOKEN_LESS ||
 		   parser->currentToken->type == TOKEN_MORE || parser->currentToken->type == TOKEN_LESS_THAN_EQUAL ||
-		   parser->currentToken->type == TOKEN_MORE_THAN_EQUAL || parser->currentToken->type == TOKEN_NOT_EQUAL) 
+		   parser->currentToken->type == TOKEN_MORE_THAN_EQUAL || parser->currentToken->type == TOKEN_NOT_EQUAL)
 	{
-		token_T* operationToken = parser->currentToken;
+		sourceLocation_T operationLocation = parser->currentToken->location;
 		int operationType = parser->currentToken->type;
+
 		parserEat(parser, operationType);
 
 		ast_T* right = parserParseAdditionSubtraction(parser, scope);
 
 		ast_T* operation = astInit(AST_BINARY_OPERATION);
-		parserSetNodeLocation(operation, operationToken);
+		operation->location = operationLocation;
 		operation->binaryOperationLeft = left;
 		operation->binaryOperationRight = right;
 		operation->binaryOperationType = operationType;

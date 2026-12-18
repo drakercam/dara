@@ -3,6 +3,7 @@
 #include "../include/value.h"
 #include "../include/token.h"
 #include "../include/builtin_functions.h"
+#include "../include/module.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,42 +27,6 @@ static value_T* visitorCreateDefaultValue(const char* typeName) {
     if (strcmp(typeName, "string") == 0) {
         return valueInitString("");
     }
-    
-    if (strcmp(typeName, "array") == 0) {
-		array_T* array = calloc(1, sizeof(array_T));
-
-		if (!array) {
-			return (void*)0;
-		}
-
-		array->capacity = 1;
-		array->size = 0;
-		array->elementType = VALUE_NULL;
-
-		array->elements = calloc(array->capacity, sizeof(value_T*));
-		array->elementTypeName = calloc(5, sizeof(char));
-
-		if (!array->elements || !array->elementTypeName) {
-			free(array->elements);
-			free(array->elementTypeName);
-			free(array);
-			return (void*)0;
-		}
-
-		strcpy(array->elementTypeName, "auto");
-
-		value_T* value = valueInit(VALUE_ARRAY);
-
-		if (!value) {
-			free(array->elements);
-			free(array->elementTypeName);
-			free(array);
-			return (void*)0;
-		}
-
-		value->arrayValue = array;
-		return value;
-	}
 
     return (void*)0;
 }
@@ -119,8 +84,8 @@ value_T* visitorVisitVariableDefinition(visitor_T* visitor, ast_T* node) {
         typeMatches = value->type == VALUE_BOOLEAN;
     }
 	
-	else if (strcmp(declaredType, "array") == 0) {
-		typeMatches = value->type == VALUE_ARRAY;
+	else if (value->type == VALUE_NATIVE) {
+		typeMatches = value->nativeValue.type != nullptr && strcmp(value->nativeValue.type->name, declaredType) == 0;
 	}
 	
 	else if (strcmp(declaredType, "auto") != 0 &&

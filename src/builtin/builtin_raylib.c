@@ -207,14 +207,21 @@ value_T* builtinRaylibFuncDrawRectangle(visitor_T* visitor, ast_T** args, int ar
  * Resolves supported raylib color constants.
  */
 
-void builtinRegisterRaylib(scope_T* scope) {
-	scopeRegisterNativeFunction(scope, "rl:BeginDrawing", builtinRaylibFuncBeginDrawing);
-	scopeRegisterNativeFunction(scope, "rl:ClearBackground", builtinRaylibFuncClearBackground);
-	scopeRegisterNativeFunction(scope, "rl:CloseWindow", builtinRaylibFuncCloseWindow);
-	scopeRegisterNativeFunction(scope, "rl:DrawRectangle", builtinRaylibFuncDrawRectangle);
-	scopeRegisterNativeFunction(scope, "rl:EndDrawing", builtinRaylibFuncEndDrawing);
-	scopeRegisterNativeFunction(scope, "rl:InitWindow", builtinRaylibFuncInitWindow);
-	scopeRegisterNativeFunction(scope, "rl:WindowShouldClose", builtinRaylibFuncWindowShouldClose);
-	scopeRegisterNativeFunction(scope, "rl:SetTargetFPS", builtinRaylibFuncSetTargetFPS);
-	scopeRegisterNativeFunction(scope, "rl:DrawFPS", builtinRaylibFuncDrawFPS);
+void builtinRegisterRaylib(module_T* module) {
+	// Types
+	moduleRegisterNativeType(module, "Color", sizeof(Color));
+	moduleRegisterNativeType(module, "Vector2", sizeof(Vector2));
+	moduleRegisterNativeType(module, "Vector3", sizeof(Vector3));
+	moduleRegisterNativeType(module, "Rectangle", sizeof(Rectangle));
+	
+	// Functions
+	scopeRegisterNativeFunction(module->scope, "BeginDrawing", builtinRaylibFuncBeginDrawing);
+	scopeRegisterNativeFunction(module->scope, "ClearBackground", builtinRaylibFuncClearBackground);
+	scopeRegisterNativeFunction(module->scope, "CloseWindow", builtinRaylibFuncCloseWindow);
+	scopeRegisterNativeFunction(module->scope, "DrawRectangle", builtinRaylibFuncDrawRectangle);
+	scopeRegisterNativeFunction(module->scope, "EndDrawing", builtinRaylibFuncEndDrawing);
+	scopeRegisterNativeFunction(module->scope, "InitWindow", builtinRaylibFuncInitWindow);
+	scopeRegisterNativeFunction(module->scope, "WindowShouldClose", builtinRaylibFuncWindowShouldClose);
+	scopeRegisterNativeFunction(module->scope, "SetTargetFPS", builtinRaylibFuncSetTargetFPS);
+	scopeRegisterNativeFunction(module->scope, "DrawFPS", builtinRaylibFuncDrawFPS);
 }

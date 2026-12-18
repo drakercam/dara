@@ -2,12 +2,13 @@
 #define BUILTIN_REGISTRY_H
 
 #include "scope.h"
+#include "module.h"
 
-void builtinRegisterAll(scope_T* scope);
-void builtinRegisterCore(scope_T* scope);
-void builtinRegisterArray(scope_T* scope);
-void builtinRegisterString(scope_T* scope);
-void builtinRegisterRaylib(scope_T* scope);
-void builtinRegisterUtils(scope_T* scope);
+void builtinRegisterCore(module_T* module);
+void builtinRegisterArray(module_T* module);
+void builtinRegisterString(module_T* module);
+void builtinRegisterRaylib(module_T* module);
+void builtinRegisterUtils(module_T* module);
+void builtinRegisterModules(moduleRegistry_T* modules);
 
 #endif
