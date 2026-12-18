@@ -2,7 +2,11 @@
 
 #include <stdlib.h>
 #include <stdio.h>
-#include <string.h>
+#include <stddef.h>
+
+#include "../ctools/string_handling.h"
+#include "../ctools/memory_handling.h"
+#include "../ctools/error_handling.h"
 
 /*
  * Parses an if statement, including its condition, true branch,
@@ -25,32 +29,26 @@ ast_T* parserParseIfStatement(parser_T* parser, scope_T* scope) {
 
     // Parse the condition: if (condition)
     parserEat(parser, TOKEN_LEFTPAREN);
-    ast->ifCondition = parserParseComparison(parser, scope);
+    ast->ifCondition = parserParseBooleanExpression(parser, scope);
     parserEat(parser, TOKEN_RIGHTPAREN);
 
     // Parse the true branch.
     parserEat(parser, TOKEN_LEFTBRACE);
-    ast->ifBody = parserParseStatements(parser, scope);
+    ast->ifBody = parserParseBodyStatement(parser, scope);
     parserEat(parser, TOKEN_RIGHTBRACE);
 
     // Parse an optional else or else-if branch.
-    if (
-        parser->currentToken->type == TOKEN_ID &&
-        strcmp(parser->currentToken->value, "else") == 0
-    ) {
+    if (parser->currentToken->type == TOKEN_ID && String_compare(parser->currentToken->value, "else")) {
         parserEat(parser, TOKEN_ID);
 
-        if (
-            parser->currentToken->type == TOKEN_ID &&
-            strcmp(parser->currentToken->value, "if") == 0
-        ) {
+        if (parser->currentToken->type == TOKEN_ID && String_compare(parser->currentToken->value, "if")) {
             // An else-if is another if statement.
             ast->elseBody = parserParseIfStatement(parser, scope);
         }
         else {
             // A regular else block.
             parserEat(parser, TOKEN_LEFTBRACE);
-            ast->elseBody = parserParseStatements(parser, scope);
+            ast->elseBody = parserParseBodyStatement(parser, scope);
             parserEat(parser, TOKEN_RIGHTBRACE);
         }
     }
@@ -77,12 +75,12 @@ ast_T* parserParseWhileLoop(parser_T* parser, scope_T* scope) {
 	
 	// Parse the condition: while (condition)
     parserEat(parser, TOKEN_LEFTPAREN);
-    ast->whileCondition = parserParseComparison(parser, scope);
+    ast->whileCondition = parserParseBooleanExpression(parser, scope);
     parserEat(parser, TOKEN_RIGHTPAREN);
 
     // Parse the while condition body.
     parserEat(parser, TOKEN_LEFTBRACE);
-    ast->whileBody = parserParseStatements(parser, scope);
+    ast->whileBody = parserParseBodyStatement(parser, scope);
     parserEat(parser, TOKEN_RIGHTBRACE);
     
     return ast;
@@ -113,30 +111,21 @@ ast_T* parserParseForLoop(parser_T* parser, scope_T* scope) {
     parserEat(parser, TOKEN_LEFTPAREN);
 
     // Initializer: int i = 0
-    ast->forInitializer = parserParseVariableDefinition(
-        parser,
-        loopScope
-    );
+    ast->forInitializer = parserParseVariableDefinition(parser, loopScope);
     parserEat(parser, TOKEN_SEMI);
 
     // Condition: i < 5
-    ast->forCondition = parserParseComparison(
-        parser,
-        loopScope
-    );
+    ast->forCondition = parserParseBooleanExpression(parser, loopScope);
     parserEat(parser, TOKEN_SEMI);
 
-    // Update: i = i + 1
-    ast->forUpdate = parserParseAssignment(
-        parser,
-        loopScope
-    );
-    parserEat(parser, TOKEN_RIGHTPAREN);
+	// Update: i = i + 1
+	ast->forUpdate = parserParseAssignment(parser, loopScope);
+	parserEat(parser, TOKEN_RIGHTPAREN);
 
-    // Loop body.
-    parserEat(parser, TOKEN_LEFTBRACE);
-    ast->forBody = parserParseStatements(parser, loopScope);
-    parserEat(parser, TOKEN_RIGHTBRACE);
+	// Loop body.
+	parserEat(parser, TOKEN_LEFTBRACE);
+	ast->forBody = parserParseBodyStatement(parser, loopScope);
+	parserEat(parser, TOKEN_RIGHTBRACE);
 
     return ast;
 }

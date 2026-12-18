@@ -17,7 +17,7 @@ typedef struct PARSER_STRUCT {
 
 parser_T* parserInit(lexer_T* lexer);
 void parserFree(parser_T* parser);
-void parserEat(parser_T* parser, int tokenType); // we expect a certain token, if not we die
+void parserEat(parser_T* parser, unsigned char tokenType); // we expect a certain token, if not we die
 
 ast_T* parserParse(parser_T* parser, scope_T* scope);	// return our source code as an AST tree
 
@@ -56,8 +56,8 @@ ast_T* parserParseVariable(parser_T* parser, scope_T* scope);
 ast_T* parserParseVariableDefinition(parser_T* parser, scope_T* scope);
 
 ast_T* parserParseStatement(parser_T* parser, scope_T* scope);
-ast_T* parserParseStatements(parser_T* parser, scope_T* scope);
-ast_T* parserParseFactor(parser_T* parser, scope_T* scope);
+ast_T* parserParseBodyStatement(parser_T* parser, scope_T* scope);
+ast_T* parserParsePrimaryExpression(parser_T* parser, scope_T* scope);
 
 /*
  * Parses a std:array constructor expression.
@@ -67,23 +67,23 @@ ast_T* parserParseArrayConstructor(parser_T* parser, scope_T* scope, sourceLocat
 /*
  * Parses addition and subtraction expressions.
  */
-ast_T* parserParseExpression(parser_T* parser, scope_T* scope);
+ast_T* parserParseAdditionSubtraction(parser_T* parser, scope_T* scope);
 
 /*
  * Parses multiplication and division expressions.
  */
-ast_T* parserParseTerm(parser_T* parser, scope_T* scope);
+ast_T* parserParseMultiplicationDivision(parser_T* parser, scope_T* scope);
 
 /*
  * Parses comparison expressions, including equality and
  * relational operators.
  */
-ast_T* parserParseComparison(parser_T* parser, scope_T* scope);
+ast_T* parserParseBooleanExpression(parser_T* parser, scope_T* scope);
 
 /*
  * Parses unary expressions, including logical negation.
  */
-ast_T* parserParseUnary(parser_T* parser, scope_T* scope);
+ast_T* parserParseUnaryExpression(parser_T* parser, scope_T* scope);
 
 /*
  * Parses a function definition, including its parameters, return

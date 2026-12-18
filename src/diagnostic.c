@@ -2,36 +2,38 @@
 
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
+#include <stddef.h>
+
+#include "ctools/error_handling.h"
+#include "ctools/string_handling.h"
+#include "ctools/memory_handling.h"
 
 static char* diagnosticCopyString(const char* string) {
-	if (string == (void*)0) {
-		return (void*)0;
+	if (string == nullptr) {
+		return nullptr;
 	}
 
-	size_t length = strlen(string) + 1;
-	char* copy = malloc(length);
+	size_t length = String_length(string) + 1;
+	char* copy = Memory_alloc_zero(char, length);
 
-	if (copy != (void*)0) {
-		memcpy(copy, string, length);
+	if (copy != nullptr) {
+		Memory_copy(copy, string, length);
 	}
 
 	return copy;
 }
 
 diagnostic_T* diagnosticInit(diagnosticCategory_T category, const char* code, const char* message, sourceLocation_T location) {
-	diagnostic_T* diagnostic = calloc(1, sizeof(diagnostic_T));
+	diagnostic_T* diagnostic = Memory_new_zero(diagnostic_T);
 	
-	if (diagnostic == (void*)0) {
-		return (void*)0;
-	}
+	IF_NULLPTR_RETURN_RESULT(diagnostic, "Failed to allocate diagnostic.", nullptr);
 	
 	diagnostic->code = diagnosticCopyString(code);
 	diagnostic->message = diagnosticCopyString(message);
 	
 	if ((code && !diagnostic->code) || (message && !diagnostic->message)) {
         diagnosticFree(diagnostic);
-        return (void*)0;
+        return nullptr;
     }
 	
 	diagnostic->category = category;
@@ -41,10 +43,7 @@ diagnostic_T* diagnosticInit(diagnosticCategory_T category, const char* code, co
 }
 
 void diagnosticPrint(const diagnostic_T* diagnostic, const char* filename) {
-	
-	if (diagnostic == (void*)0) {
-		return;
-	}
+	IF_NULLPTR_RETURN(diagnostic, "Diagnostic is nullptr");
 	
 	const char* categoryName = "Error";
 	
@@ -63,21 +62,21 @@ void diagnosticPrint(const diagnostic_T* diagnostic, const char* filename) {
 	fprintf(
 		stderr,
 		"%s:%zu:%zu: %s[%s]: %s\n",
-		filename != (void*)0 ? filename : "<source>",
+		filename != nullptr ? filename : "<source>",
 		diagnostic->location.line,
 		diagnostic->location.column,
 		categoryName,
-		diagnostic->code != (void*)0 ? diagnostic->code : "E0000",
-		diagnostic->message != (void*)0 ? diagnostic->message : "Unknown error"
+		diagnostic->code != nullptr ? diagnostic->code : "E0000",
+		diagnostic->message != nullptr ? diagnostic->message : "Unknown error"
 	);
 }
 
 void diagnosticFree(diagnostic_T* diagnostic) {
-	if (diagnostic == (void*)0) {
+	if (diagnostic == nullptr) {
 		return;
 	}
 	
-	free(diagnostic->code);
-	free(diagnostic->message);
-	free(diagnostic);
+	Memory_free(diagnostic->code);
+	Memory_free(diagnostic->message);
+	Memory_free(diagnostic);
 }

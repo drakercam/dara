@@ -85,7 +85,7 @@ void valueReplace(value_T* destination, value_T* source) {
 	valueFreeContents(destination);
 
     // Transfer the source's contents into the existing destination.
-    Memory_copy(destination, source, value_T);
+    Memory_copy(destination, source, sizeof(value_T));
     
     PROFILE_VALUE_FREE();
 

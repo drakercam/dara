@@ -2,8 +2,11 @@
 
 #include <stdlib.h>
 #include <stdio.h>
-#include <string.h>
-#include <stdbool.h>
+#include <stddef.h>
+
+#include "../ctools/string_handling.h"
+#include "../ctools/memory_handling.h"
+#include "../ctools/error_handling.h"
 
 /*
  * Checks whether a name identifies a construct type
@@ -42,24 +45,20 @@
  
  char* parserParseQualifiedConstructName(parser_T* parser, scope_T* scope) {
     if (parser->currentToken->type != TOKEN_ID) {
-        parserReportError(
-			parser,
-			"E1108",
-			"Expected a construct name."
-		);
-		exit(EXIT_FAILURE);
+        parserReportError(parser, "E1108", "Expected a construct name.");
+		exit(1);
     }
 
     size_t nameLength = strlen(parser->currentToken->value);
+	
+	char* name = Memory_alloc_zero(char, nameLength + 1);
 
-    char* name = calloc(nameLength + 1, sizeof(char));
-
-    if (name == (void*)0) {
-        printf("Failed to allocate construct name\n");
-        exit(EXIT_FAILURE);
+    if (name == nullptr) {
+        LOG_ERROR("Failed to allocate construct name");
+        exit(1);
     }
 
-    strcpy(name, parser->currentToken->value);
+    String_copy(name, parser->currentToken->value);
     parserEat(parser, TOKEN_ID);
 
     // Unqualified construct names, such as Human.
@@ -72,37 +71,26 @@
         parserEat(parser, TOKEN_COLON);
 
         if (parser->currentToken->type != TOKEN_ID) {
-			parserReportError(
-				parser,
-				"E1107",
-				"Expected an identifier after ':'."
-			);
-			free(name);
-			exit(EXIT_FAILURE);
+			parserReportError(parser, "E1107", "Expected an identifier after ':'.");
+			Memory_free(name);
+			exit(1);
         }
 
         const char* segment = parser->currentToken->value;
-        size_t segmentLength = strlen(segment);
+        size_t segmentLength = String_length(segment);
+		
+		char* expandedName = Memory_realloc(name, nameLength + segmentLength + 2);
 
-        char* expandedName = realloc(
-            name,
-            nameLength + segmentLength + 2
-        );
-
-        if (expandedName == (void*)0) {
-            printf("Failed to allocate qualified construct name\n");
-            free(name);
-            exit(EXIT_FAILURE);
+        if (expandedName == nullptr) {
+            LOG_ERROR("Failed to allocate qualified construct name");
+            Memory_free(name);
+            exit(1);
         }
 
         name = expandedName;
         name[nameLength] = ':';
-
-        memcpy(
-            name + nameLength + 1,
-            segment,
-            segmentLength + 1
-        );
+		
+		Memory_copy(name + nameLength + 1, segment, segmentLength + 1);
 
         nameLength += segmentLength + 1;
 
@@ -110,19 +98,12 @@
     }
 
     // Validate the complete path, including every nested namespace.
-    if (scopeGetQualifiedConstructDefinition(scope, name) == (void*)0) {
+    if (scopeGetQualifiedConstructDefinition(scope, name) == nullptr) {
 		char message[256];
-
-		snprintf(
-			message,
-			sizeof(message),
-			"Unknown construct '%s'.",
-			name
-		);
-
+		snprintf(message, sizeof(message), "Unknown construct '%s'.", name);
 		parserReportError(parser, "E1109", message);
-		free(name);
-		exit(EXIT_FAILURE);
+		Memory_free(name);
+		exit(1);
     }
 
     return name;
@@ -148,16 +129,12 @@
 	
 	// store the construct name
 	if (parser->currentToken->type != TOKEN_ID) {
-		parserReportError(
-			parser,
-			"E1108",
-			"Expected a construct name."
-		);
-		exit(EXIT_FAILURE);
+		parserReportError(parser, "E1108", "Expected a construct name.");
+		exit(1);
 	}
 	
-	ast->constructDefinitionName = calloc(strlen(parser->currentToken->value) + 1, sizeof(char));
-	strcpy(ast->constructDefinitionName, parser->currentToken->value);
+	ast->constructDefinitionName = Memory_alloc_zero(char, String_length(parser->currentToken->value) + 1);
+	String_copy(ast->constructDefinitionName, parser->currentToken->value);
 	
 	parserEat(parser, TOKEN_ID);
 	
@@ -167,16 +144,12 @@
 	// Parse fields and methods inside the construct.
 	while (parser->currentToken->type != TOKEN_RIGHTBRACE) {
 		if (parser->currentToken->type != TOKEN_ID) {
-			parserReportError(
-				parser,
-				"E1110",
-				"Expected a field or method declaration."
-			);
-			exit(EXIT_FAILURE);
+			parserReportError(parser, "E1110", "Expected a field or method declaration.");
+			exit(1);
 		}
 
 		// Method declaration: func name(...) -> type { ... }
-		if (strcmp(parser->currentToken->value, "func") == 0) {
+		if (String_compare(parser->currentToken->value, "func")) {
 			ast_T* method = parserParseFunctionDefinition(parser, scope);
 			
 			if (parser->currentToken->type == TOKEN_SEMI) {
@@ -184,17 +157,14 @@
 			}
 
 			size_t newSize = ast->constructDefinitionMethodsSize + 1;
+			
+			ast_T** newMethods = Memory_realloc(ast->constructDefinitionMethods, newSize);
 
-			struct AST_STRUCT** newMethods = realloc(
-				ast->constructDefinitionMethods,
-				newSize * sizeof(ast_T*)
-			);
-
-			if (newMethods == (void*)0) {
-				printf("Failed to allocate construct methods\n");
+			if (newMethods == nullptr) {
+				LOG_ERROR("Failed to allocate construct methods");
 				astFree(method);
 				astFree(ast);
-				exit(EXIT_FAILURE);
+				exit(1);
 			}
 
 			ast->constructDefinitionMethods = newMethods;
@@ -210,88 +180,62 @@
 		// Store the declared type
 		char* fieldType = parser->currentToken->value;
 
-		if (strcmp(fieldType, "var") != 0 &&
-			strcmp(fieldType, "auto") != 0 &&
-			strcmp(fieldType, "int") != 0 &&
-			strcmp(fieldType, "float") != 0 &&
-			strcmp(fieldType, "bool") != 0 &&
-			strcmp(fieldType, "color") != 0 &&
-			strcmp(fieldType, "string") != 0 &&
-			strcmp(fieldType, "array") != 0 &&
-			!parserIsConstructType(scope, fieldType)) {
-				
+		if (!String_compare(fieldType, "var") && !String_compare(fieldType, "auto") && !String_compare(fieldType, "int") &&
+			!String_compare(fieldType, "float") && !String_compare(fieldType, "bool") && !String_compare(fieldType, "color") &&
+			!String_compare(fieldType, "string") && !String_compare(fieldType, "array") && !parserIsConstructType(scope, fieldType)) 
+		{
 			char message[256];
-
-			snprintf(
-				message,
-				sizeof(message),
-				"Unknown field type '%s'.",
-				fieldType
-			);
-
+			snprintf(message, sizeof(message), "Unknown field type '%s'.", fieldType);
 			parserReportError(parser, "E1111", message);
-			exit(EXIT_FAILURE);
+			exit(1);
 		}
 
 		// Preserve var as an alias for auto
-		if (strcmp(fieldType, "var") == 0)
-			fieldType = "auto";
-
-		char* fieldTypeCopy = calloc(strlen(fieldType) + 1, sizeof(char));
-		if (fieldTypeCopy == NULL) {
-			printf("Failed to allocate field type\n");
-			exit(EXIT_FAILURE);
-		}
-		strcpy(fieldTypeCopy, fieldType);
+		if (String_compare(fieldType, "var")) fieldType = "auto";
+		
+		char* fieldTypeCopy = Memory_alloc_zero(char, String_length(fieldType) + 1);
+		IF_NULLPTR_EXIT(fieldTypeCopy, "Failed to allocate field type", 1);
+		
+		String_copy(fieldTypeCopy, fieldType);
 
 		parserEat(parser, TOKEN_ID);
 
 		if (parser->currentToken->type != TOKEN_ID) {
-			parserReportError(
-				parser,
-				"E1112",
-				"Expected a field name."
-			);
-			free(fieldTypeCopy);
-			exit(EXIT_FAILURE);
+			parserReportError(parser, "E1112", "Expected a field name.");
+			Memory_free(fieldTypeCopy);
+			exit(1);
 		}
-
-		char* fieldName = calloc(strlen(parser->currentToken->value) + 1, sizeof(char));
-		if (fieldName == (void*)0) {
-			printf("Failed to allocate field name\n");
-			free(fieldTypeCopy);
-			exit(EXIT_FAILURE);
+		
+		char* fieldName = Memory_alloc_zero(char, String_length(parser->currentToken->value));
+		if (fieldName == nullptr) {
+			LOG_ERROR("Failed to allocate field name");
+			Memory_free(fieldTypeCopy);
+			exit(1);
 		}
-		strcpy(fieldName, parser->currentToken->value);
+		String_copy(fieldName, parser->currentToken->value);
 
 		parserEat(parser, TOKEN_ID);
 		parserEat(parser, TOKEN_SEMI);
 
 		size_t newSize = ast->constructDefinitionFieldsSize + 1;
+		
+		char** newFields = Memory_realloc(ast->constructDefinitionFields, newSize);
 
-		char** newFields = realloc(
-			ast->constructDefinitionFields,
-			newSize * sizeof(char*)
-		);
-
-		if (newFields == (void*)0) {
-			printf("Failed to allocate construct fields\n");
-			free(fieldName);
-			free(fieldTypeCopy);
-			exit(EXIT_FAILURE);
+		if (newFields == nullptr) {
+			LOG_ERROR("Failed to allocate construct fields");
+			Memory_free(fieldName);
+			Memory_free(fieldTypeCopy);
+			exit(1);
 		}
 		ast->constructDefinitionFields = newFields;
+		
+		char** newTypes = Memory_realloc(ast->constructDefinitionFieldTypes, newSize);
 
-		char** newTypes = realloc(
-			ast->constructDefinitionFieldTypes,
-			newSize * sizeof(char*)
-		);
-
-		if (newTypes == (void*)0) {
-			printf("Failed to allocate construct field types\n");
-			free(fieldName);
-			free(fieldTypeCopy);
-			exit(EXIT_FAILURE);
+		if (newTypes == nullptr) {
+			LOG_ERROR("Failed to allocate construct field types");
+			Memory_free(fieldName);
+			Memory_free(fieldTypeCopy);
+			exit(1);
 		}
 		ast->constructDefinitionFieldTypes = newTypes;
 
@@ -302,11 +246,10 @@
 	
 	parserEat(parser, TOKEN_RIGHTBRACE);
 	
-	if (scopeAddConstructDefinition(scope, ast) == (void*)0) {
-		printf("Failed to register construct '%s'\n",
-			ast->constructDefinitionName);
+	if (scopeAddConstructDefinition(scope, ast) == nullptr) {
+		ERROR_FORMAT("Failed to register construct '%s'\n", ast->constructDefinitionName);
 		astFree(ast);
-		exit(EXIT_FAILURE);
+		exit(1);
 	}
 	
 	//~ printf("Registered construct: %s (total: %zu)\n", ast->constructDefinitionName, scope->constructDefinitionsSize);
@@ -332,72 +275,57 @@ ast_T* parserParseConstructInstantiation(parser_T* parser, scope_T* scope) {
 
     parserEat(parser, TOKEN_ID); // consume "construct"
 
-    ast->constructInstantiationName =
-        parserParseQualifiedConstructName(parser, scope);
+    ast->constructInstantiationName = parserParseQualifiedConstructName(parser, scope);
 
     parserEat(parser, TOKEN_LEFTPAREN);
 
     if (parser->currentToken->type != TOKEN_RIGHTPAREN) {
-        while (1) {
+        while (true) {
             // Each initializer starts with a dot.
             parserEat(parser, TOKEN_DOT);
 
             if (parser->currentToken->type != TOKEN_ID) {
-				parserReportError(
-					parser,
-					"E1113",
-					"Expected a field name after '.'."
-				);
+				parserReportError(parser, "E1113", "Expected a field name after '.'.");
 				astFree(ast);
-				exit(EXIT_FAILURE);
+				exit(1);
             }
+			
+			char* fieldName = Memory_alloc_zero(char, String_length(parser->currentToken->value) + 1);
 
-            char* fieldName = calloc(
-                strlen(parser->currentToken->value) + 1,
-                sizeof(char)
-            );
-
-            if (fieldName == (void*)0) {
-                printf("Failed to allocate initializer field name\n");
+            if (fieldName == nullptr) {
+                LOG_ERROR("Failed to allocate initializer field name");
                 astFree(ast);
-                exit(EXIT_FAILURE);
+                exit(1);
             }
 
-            strcpy(fieldName, parser->currentToken->value);
+            String_copy(fieldName, parser->currentToken->value);
             parserEat(parser, TOKEN_ID);
             parserEat(parser, TOKEN_EQUALS);
 
-            ast_T* fieldValue = parserParseComparison(parser, scope);
+            ast_T* fieldValue = parserParseBooleanExpression(parser, scope);
 
-            size_t newSize =
-                ast->constructInstantiationFieldsSize + 1;
+            size_t newSize = ast->constructInstantiationFieldsSize + 1;
+			
+			char** newNames = Memory_realloc(ast->constructInstantiationFieldNames, newSize);
 
-            char** newNames = realloc(
-                ast->constructInstantiationFieldNames,
-                newSize * sizeof(char*)
-            );
-
-            if (newNames == (void*)0) {
-                printf("Failed to allocate initializer names\n");
-                free(fieldName);
+            if (newNames == nullptr) {
+                LOG_ERROR("Failed to allocate initializer names");
+                Memory_free(fieldName);
                 astFree(fieldValue);
                 astFree(ast);
-                exit(EXIT_FAILURE);
+                exit(1);
             }
 
             ast->constructInstantiationFieldNames = newNames;
+			
+			ast_T** newValues = Memory_realloc(ast->constructInstantiationFieldValues, newSize);
 
-            ast_T** newValues = realloc(
-                ast->constructInstantiationFieldValues,
-                newSize * sizeof(ast_T*)
-            );
-
-            if (newValues == (void*)0) {
-                printf("Failed to allocate initializer values\n");
-                free(fieldName);
+            if (newValues == nullptr) {
+                LOG_ERROR("Failed to allocate initializer values");
+                Memory_free(fieldName);
                 astFree(fieldValue);
                 astFree(ast);
-                exit(EXIT_FAILURE);
+                exit(1);
             }
 
             ast->constructInstantiationFieldValues = newValues;

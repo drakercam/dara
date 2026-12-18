@@ -2,7 +2,11 @@
 
 #include <stdlib.h>
 #include <stdio.h>
-#include <string.h>
+#include <stddef.h>
+
+#include "../ctools/string_handling.h"
+#include "../ctools/memory_handling.h"
+#include "../ctools/error_handling.h"
 
 /*
  * Parses a namespace declaration, including its body, and registers
@@ -29,31 +33,31 @@ ast_T* parserParseNamespaceDefinition(parser_T* parser, scope_T* scope) {
     if (parser->currentToken->type != TOKEN_ID) {
 		parserReportError(parser, "E1118", "Expected namespace name.");
         astFree(ast);
-        exit(EXIT_FAILURE);
+        exit(1);
     }
+	
+	ast->namespaceDefinitionName = Memory_alloc_zero(char, String_length(parser->currentToken->value) + 1);
 
-    ast->namespaceDefinitionName = calloc(strlen(parser->currentToken->value) + 1, sizeof(char));
-
-    if (!ast->namespaceDefinitionName) {
-        printf("Failed to allocate namespace name\n");
+    if (ast->namespaceDefinitionName == nullptr) {
+        LOG_ERROR("Failed to allocate namespace name");
         astFree(ast);
         exit(EXIT_FAILURE);
     }
 
-    strcpy(ast->namespaceDefinitionName, parser->currentToken->value);
+    String_copy(ast->namespaceDefinitionName, parser->currentToken->value);
 
     parserEat(parser, TOKEN_ID); // namespace name
     parserEat(parser, TOKEN_LEFTBRACE);
     
     ast_T* existing = scopeGetNamespaceDefinition(scope, ast->namespaceDefinitionName);
     
-    if (!existing) {
+    if (existing == nullptr) {
 		ast->namespaceDefinitionScope = scopeInitChild(scope);
 		
 		if (!ast->namespaceDefinitionScope) {
-			printf("Failed to allocate namespace scope\n");
+			LOG_ERROR("Failed to allocate namespace scope");
 			astFree(ast);
-			exit(EXIT_FAILURE);
+			exit(1);
 		}
 		
 		 /*
@@ -62,13 +66,13 @@ ast_T* parserParseNamespaceDefinition(parser_T* parser, scope_T* scope) {
 		 * to resolve while we're inside the namespace itself.
 		 */
 
-		if (!scopeAddNamespaceDefinition(scope, ast)) {
-			printf("Failed to register namespace '%s'\n", ast->namespaceDefinitionName);
+		if (scopeAddNamespaceDefinition(scope, ast) == nullptr) {
+			ERROR_FORMAT("Failed to register namespace '%s'", ast->namespaceDefinitionName);
 			astFree(ast);
-			exit(EXIT_FAILURE);
+			exit(1);
 		}
 		
-		ast->namespaceDefinitionBody = parserParseStatements(parser, ast->namespaceDefinitionScope);
+		ast->namespaceDefinitionBody = parserParseBodyStatement(parser, ast->namespaceDefinitionScope);
 
 		parserEat(parser, TOKEN_RIGHTBRACE);
 
@@ -76,9 +80,9 @@ ast_T* parserParseNamespaceDefinition(parser_T* parser, scope_T* scope) {
 	}
 	
 	// namespace already exists so parse the new block into its existing scope
-	ast->namespaceDefinitionScope = (void*)0;
+	ast->namespaceDefinitionScope = nullptr;
 	
-	ast_T* newBody = parserParseStatements(parser, existing->namespaceDefinitionScope);
+	ast_T* newBody = parserParseBodyStatement(parser, existing->namespaceDefinitionScope);
 	parserEat(parser, TOKEN_RIGHTBRACE);
 	
 	ast_T* oldBody = existing->namespaceDefinitionBody;
@@ -88,13 +92,13 @@ ast_T* parserParseNamespaceDefinition(parser_T* parser, scope_T* scope) {
 	size_t totalSize = oldSize + newSize;
 	
 	if (newSize > 0) {
-		ast_T** statements = realloc(oldBody->compoundValue, totalSize * sizeof(ast_T*));
+		ast_T** statements = Memory_realloc(oldBody->compoundValue, totalSize);
 		
-		if (!statements) {
+		if (statements == nullptr) {
 			astFree(newBody);
 			astFree(ast);
-			printf("Failed to append namespace statements.\n");
-			exit(EXIT_FAILURE);
+			LOG_ERROR("Failed to append namespace statements.");
+			exit(1);
 		}
 		
 		oldBody->compoundValue = statements;
@@ -107,9 +111,9 @@ ast_T* parserParseNamespaceDefinition(parser_T* parser, scope_T* scope) {
 	}
 	
 	// the statements now belong to old body, free only the temporary compound array and shell.
-	free(newBody->compoundValue);
-	free(newBody);
-	ast->namespaceDefinitionBody = (void*)0;
+	Memory_free(newBody->compoundValue);
+	Memory_free(newBody);
+	ast->namespaceDefinitionBody = nullptr;
 	
 	astFree(ast);
 	

@@ -1,8 +1,11 @@
 #include "../include/parser.h"
 
 #include <stdlib.h>
-#include <string.h>
+#include <stddef.h>
 
+#include "../ctools/string_handling.h"
+#include "../ctools/memory_handling.h"
+#include "../ctools/error_handling.h"
 /*
  * Parses a string literal and stores its value in a string AST node.
  *
@@ -18,8 +21,8 @@ ast_T* parserParseString(parser_T* parser, scope_T* scope) {
 	
 	ast_T* astString = astInit(AST_STRING);
 	parserSetNodeLocation(astString, parser->currentToken);
-	astString->stringValue = calloc(strlen(parser->currentToken->value) + 1, sizeof(char));
-    strcpy(astString->stringValue, parser->currentToken->value);
+	astString->stringValue = Memory_alloc_zero(char, String_length(parser->currentToken->value) + 1);
+    String_copy(astString->stringValue, parser->currentToken->value);
 	
 	parserEat(parser, TOKEN_STRING);
 	
@@ -43,8 +46,8 @@ ast_T* parserParseString(parser_T* parser, scope_T* scope) {
 ast_T* parserParseNumber(parser_T* parser, scope_T* scope) {
 	ast_T* astNumber = astInit(AST_NUMBER);
 	parserSetNodeLocation(astNumber, parser->currentToken);
-	astNumber->numberIsFloat = strchr(parser->currentToken->value, '.') != (void*)0;
-	astNumber->numberValue = strtod(parser->currentToken->value, (void*)0);
+	astNumber->numberIsFloat = String_first_occurence( '.', parser->currentToken->value) != nullptr;
+	astNumber->numberValue = String_to_double(parser->currentToken->value, nullptr);
 	
 	parserEat(parser, TOKEN_NUMBER);
 	

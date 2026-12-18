@@ -3,6 +3,7 @@
 
 #include <stdlib.h>
 #include <stddef.h>
+#include <string.h>
 
 // allocate one object
 #define Memory_new(type) \
@@ -25,8 +26,8 @@
 	(typeof(ptr))realloc((ptr), sizeof(*(ptr)) * (count))
 
 // copy a block of memory from src to dest of type
-#define Memory_copy(dest, src, type) \
-	memcpy((dest), (src), sizeof(type))
+#define Memory_copy(dest, src, size) \
+	memcpy((dest), (src), (size))
 
 // copy an array of memory from src to dest of type and count
 #define Memory_copy_array(dest, src, type, count) \

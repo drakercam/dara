@@ -83,7 +83,7 @@ void lexerSkipWhitespace(lexer_T* lexer) {
 }
 
 void lexerSkipComment(lexer_T* lexer) {
-	while (!Char_is_char(lexer->c, '\n') || !Char_is_char(lexer->c, '\0')) {
+	while (!Char_is_char(lexer->c, '\n') && !Char_is_char(lexer->c, '\0')) {
 		lexerAdvance(lexer);
 	}
 }
@@ -304,6 +304,13 @@ token_T* lexerCollectID(lexer_T* lexer) {
 		
 		lexerAdvance(lexer);
 	}
+	
+	//~ printf(
+		//~ "LEXER ID: '%s' | length: %zu | index: %zu\n",
+		//~ value,
+		//~ strlen(value),
+		//~ lexer->index
+	//~ );
 		
 	return lexerCreateToken(lexer, TOKEN_ID, value, startLine, startColumn, lexer->index - startIndex);
 }

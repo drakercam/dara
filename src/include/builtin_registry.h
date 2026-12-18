@@ -4,7 +4,6 @@
 #include "scope.h"
 
 void builtinRegisterAll(scope_T* scope);
-
 void builtinRegisterCore(scope_T* scope);
 void builtinRegisterArray(scope_T* scope);
 void builtinRegisterString(scope_T* scope);
