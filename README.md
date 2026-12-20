@@ -1,3 +1,12 @@
+<div align="center">
+  <img src="dara_logo.png" alt="Dara logo" width="420">
+  <p>
+    <a href="https://www.linkedin.com/in/cameron-drake-69668634b/">LinkedIn</a>
+    ·
+    <a href="https://www.youtube.com/@vIBERScLUB">YouTube</a>
+  </p>
+</div>
+
 # dara v0.9
 
 dara is a small, extendable interpreted programming language written in C. It combines a compact, statically declared syntax with runtime values, user-defined constructs, namespaces, source modules, and native C integrations.
