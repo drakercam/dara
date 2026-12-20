@@ -141,7 +141,7 @@ value_T* builtinFunctionTypeof(visitor_T* visitor, ast_T* node) {
         node->type != AST_TYPE_CONSTRUCTOR && node->type != AST_NUMBER &&                                                                                                                                                       
         node->type != AST_STRING && node->type != AST_BOOLEAN) 
     {                                                                                                                                                                 
-        visitorReportDiagnostic(visitor, node, "E2012", "typeof expects an expression.");                                                                                                                                        
+        visitorReportDiagnostic(visitor, node, "E2058", "typeof expects an expression.");                                                                                                                                        
         return (void*)0;                                                                                                                                                                                                         
     }
 	
@@ -153,7 +153,7 @@ value_T* builtinFunctionTypeof(visitor_T* visitor, ast_T* node) {
 	}
 	
 	if (value->type == VALUE_NULL) {
-		visitorReportDiagnostic(visitor, node, "E2013", "Variable is unitialized");
+		visitorReportDiagnostic(visitor, node, "E2059", "Variable is unitialized");
 		valueFree(value);
 		return (void*)0;
 	}
@@ -202,7 +202,7 @@ value_T* builtinFunctionTypeof(visitor_T* visitor, ast_T* node) {
             visitorReportDiagnostic(
                 visitor,
                 node,
-                "E2014",
+                "E2060",
                 "Unsupported type."
             );
             valueFree(value);

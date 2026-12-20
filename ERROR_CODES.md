@@ -1,163 +1,375 @@
-# Dara v0.7 Error Codes
+# Dara v0.9 Error Codes
 
-This document records Dara's parser and runtime diagnostic codes. Error codes are intended to remain stable as the parser is extended.
+This is the reference for errors currently emitted by Dara's lexer,
+parser, runtime, and builtins. Each code has one meaning.
 
 ## Lexer errors
 
-| Code | Category | Message / meaning | How to fix |
-|---|---|---|---|
-| `E1001` | Lexical | Unknown character. | Remove the unsupported character or replace it with valid Dara syntax. |
+  -----------------------------------------------------------------------
+  Code                    Meaning                 How to fix
+  ----------------------- ----------------------- -----------------------
+  `E1001`                 Unknown character.      Remove the unsupported
+                                                  character or replace it
+                                                  with valid Dara syntax.
+
+  -----------------------------------------------------------------------
 
 ## Parser errors
 
-| Code | Category | Message / meaning | How to fix |
-|---|---|---|---|
-| `E1101` | Syntax | Expected a particular token, but found another token. | Add or replace the token indicated by the diagnostic. |
-| `E1102` | Syntax | Expected an expression. | Supply a valid expression, such as a variable, literal, function call, or parenthesized expression. |
-| `E1103` | Syntax | Invalid assignment target. | Assign to a variable or a member, such as `number = 10;` or `player.health = 10;`. |
-| `E1104` | Syntax | Expected an assignment operator. | Use `=`, `+=`, or `-=` where an assignment is required. |
-| `E1105` | Syntax | Expected `;` or the end of a block. | Add a semicolon between statements or close the block correctly. |
-| `E1106` | Syntax | Expected a function name. | Supply an identifier where a function name is required. |
-| `E1107` | Syntax | Expected an identifier after `:`. | Add a valid identifier after the namespace/qualified-name separator. |
-| `E1108` | Syntax | Expected a construct name. | Supply the construct's name. |
-| `E1109` | Name resolution | Unknown construct. | Declare the construct or correct its qualified name. |
-| `E1110` | Syntax | Expected a field or method declaration. | Add a valid field or method inside the construct body. |
-| `E1111` | Type/name resolution | Unknown field type. | Use a supported type or a declared construct type. |
-| `E1112` | Syntax | Expected a field name. | Add an identifier after the field type. |
-| `E1113` | Syntax | Expected a field name after `.`. | Supply a member name after the dot. |
-| `E1114` | Syntax | Expected a parameter type. | Supply a type in the function parameter list. |
-| `E1115` | Syntax | Expected a parameter name after the type. | Add an identifier after the parameter type. |
-| `E1116` | Syntax | Expected a function return type after `->`. | Supply a supported return type, such as `int`, `float`, `string`, or `noval`. |
-| `E1117` | Type/name resolution | Unknown function return type. | Use a supported return type. |
-| `E1118` | Syntax | Expected a namespace name. | Supply an identifier after `namespace`. |
-| `E1119` | Name resolution | Unknown namespace. | Declare the namespace or correct its qualified name, if namespace lookup reports this condition. |
-| `E1120` | Syntax | Expected a method name after a qualified construct. | Supply a method identifier after the construct name and dot. |
-| `E1121` | Syntax | Expected a field or method name after `.`. | Supply a member identifier after the dot. |
-| `E1122` | Syntax | Expected a construct name before a method call. | Call the method on a valid construct instance or use the supported qualified-construct method syntax. |
+  -----------------------------------------------------------------------
+  Code                    Meaning                 How to fix
+  ----------------------- ----------------------- -----------------------
+  `E1101`                 Expected a particular   Add or replace the
+                          token.                  token indicated by the
+                                                  error.
+
+  `E1102`                 Expected an expression. Provide a valid
+                                                  expression, such as a
+                                                  variable, literal, or
+                                                  function call.
+
+  `E1103`                 Invalid assignment      Assign to a variable or
+                          target.                 a construct field.
+
+  `E1104`                 Expected an assignment  Use `=`, `+=`, or `-=`.
+                          operator.               
+
+  `E1105`                 Expected `;` or the end Add the missing
+                          of a block.             semicolon or close the
+                                                  block.
+
+  `E1106`                 Expected a function     Provide a valid
+                          name.                   function identifier.
+
+  `E1107`                 Expected an identifier  Add the qualified name
+                          after `:`.              after the separator.
+
+  `E1108`                 Expected a construct    Provide a valid
+                          name.                   construct identifier.
+
+  `E1109`                 Failed to import a      Check the module path
+                          module.                 and filename, and make
+                                                  sure the file can be
+                                                  loaded.
+
+  `E1110`                 Expected a field or     Add a valid field or
+                          method declaration.     method inside the
+                                                  construct.
+
+  `E1111`                 Unknown field type.     Use a supported type or
+                                                  a declared construct
+                                                  type.
+
+  `E1112`                 Expected a field name.  Add an identifier after
+                                                  the field type.
+
+  `E1113`                 Expected a field name   Provide a valid member
+                          after `.`.              name.
+
+  `E1114`                 Expected a parameter    Add a type to the
+                          type.                   function parameter.
+
+  `E1115`                 Expected a parameter    Add an identifier after
+                          name.                   the parameter type.
+
+  `E1116`                 Expected a function     Add a return type after
+                          return type.            `->`.
+
+  `E1117`                 Unknown function return Use a supported return
+                          type.                   type or a declared
+                                                  construct type.
+
+  `E1118`                 Expected a namespace    Provide a namespace
+                          name.                   identifier.
+
+  `E1120`                 Expected a function or  Provide the function or
+                          method name after a     method identifier after
+                          qualifier.              the qualifier.
+
+  `E1121`                 Expected a field or     Provide a valid member
+                          method name after `.`.  name.
+
+  `E1122`                 Expected a construct    Use a valid construct
+                          name before a method    name in the method-call
+                          call.                   expression.
+
+  `E1123`                 Expected a type name.   Provide a valid type
+                                                  name in the generic
+                                                  type arguments.
+
+  `E1124`                 Expected `(` after      Add the opening
+                          generic type arguments. parenthesis after the
+                                                  type arguments.
+
+  `E1125`                 Expected `import` after Use the `@import`
+                          `@`.                    directive syntax.
+
+  `E1126`                 Expected a module name  Provide the module path
+                          string in the import    as a quoted string.
+                          directive.              
+  -----------------------------------------------------------------------
 
 ## Runtime errors
 
-| Code | Category | Message / meaning | How to fix |
-|---|---|---|---|
-| `E2001` | Runtime | Cannot infer the type of a variable declared as `auto` without an initializer. | Initialize the variable, for example `auto count = 0;`, or declare an explicit type. |
-| `E2002` | Runtime | Undefined variable. | Declare the variable or correct its name. |
-| `E2009` | Runtime | Cannot access a field on a value that is not a construct. | Access fields on a construct instance, rather than a primitive or other non-construct value. |
-| `E2010` | Runtime | Construct does not contain the requested field. | Check the construct definition and correct the field name. |
-| `E2011` | Runtime — internal fallback | Unsupported or unknown AST node type. | Check the expression or statement and, if it should be supported, verify that its AST type is handled by the visitor. |
-| `E2012` | Runtime | Construct nesting depth exceeds the supported limit of 64. | Reduce the depth of nested construct initialization. |
-| `E2013` | Runtime | Recursive construct field type detected during default initialization. | Change the construct definitions to avoid recursive default field initialization. |
-| `E2014` | Runtime | A nested construct field references an unknown construct type. | Declare the referenced construct or correct its name. |
-| `E2015` | Runtime | Failed to allocate memory while creating a default construct or value. | Check available memory and ensure allocation failures are handled correctly. |
-| `E2016` | Runtime | Undefined construct referenced during instantiation. | Declare the construct or correct its name. |
-| `E2017` | Runtime | Duplicate field initializer in a construct instantiation. | Initialize each field no more than once. |
-| `E2018` | Runtime | Field initializer has a value incompatible with its declared type. | Supply a value matching the field's declared type. |
-| `E2019` | Runtime | Failed to allocate construct instance name. | Check available memory and allocation handling. |
-| `E2020` | Runtime | Variable initializer has a value incompatible with the declared type. | Use an initializer matching the declared type, or change the variable's type. |
-| `E2021` | Runtime | Unknown variable type. | Use a supported built-in type or declare the referenced construct. |
-| `E2022` | Runtime | Compound assignment requires matching numeric types. | Use matching `int` or `float` values with `+=` or `-=`. |
-| `E2023` | Runtime | Cannot assign a value of a different type to an existing variable or field. | Assign a value matching the target's existing type. |
-| `E2024` | Runtime | Cannot assign a value of a different construct type. | Assign a construct instance whose type matches the target. |
-| `E2025` | Runtime | Invalid assignment target encountered during evaluation. | Assign to a supported variable or construct field. |
-| `E2026` | Runtime | An `if`, `while`, or `for` condition evaluated to a non-boolean value. | Make the condition evaluate to a boolean expression, such as `i < 3` or `true`. |
-| `E2027` | Runtime | Arithmetic or comparison operation received a nonnumeric operand. | Use numeric operands (`int`, `float`, or a mix of both). |
-| `E2028` | Runtime | Division by zero. | Ensure the divisor is not zero before performing division. |
-| `E2029` | Runtime — internal fallback | Unknown arithmetic operator encountered during evaluation. | Check the parser and visitor handling for the arithmetic operator. This is an internal fallback and may not be reachable through valid Dara source code. |
-| `E2030` | Runtime | Logical NOT requires a boolean operand. | Apply `!` to a boolean expression, such as `!true` or `!(number < 10)`. |
-| `E2031` | Runtime — internal fallback | Unknown unary operator encountered during evaluation. | Check the parser and visitor handling for the unary operator. This is an internal fallback and may not be reachable through valid Dara source code. |
-| `E2032` | Runtime | Undefined function. | Declare the function or correct its name and namespace. |
-| `E2033` | Runtime | Function or method called with the wrong number of arguments. | Supply the number of arguments required by the function or method definition. |
-| `E2034` | Runtime | Undefined construct referenced during method-call resolution. | Declare the construct or correct its name. |
-| `E2035` | Runtime | The requested method does not exist on the specified construct. | Declare the method or correct the construct or method name. |
-| `E2036` | Runtime | Reference parameter requires a variable or member-access expression. | Pass an assignable variable or construct member to the reference parameter. |
-| `E2037` | Runtime | Argument type does not match the corresponding parameter type. | Pass a value matching the parameter's declared type. |
-| `E2038` | Runtime | Failed to bind an argument to its parameter. | Check allocation success and ensure partially created parameter bindings are cleaned up. |
-| `E2039` | Runtime | Function or method returned a value incompatible with its declared return type. | Return a value matching the declared return type, or use `noval` for functions that do not return a value. |
-| `E2040` | Runtime | Failed to allocate a return value. | Check available memory and handle allocation failure correctly. |
+  -------------------------------------------------------------------------
+  Code                    Meaning                 How to fix
+  ----------------------- ----------------------- -------------------------
+  `E2001`                 Cannot infer an `auto`  Initialize the variable
+                          variable's type without or declare an explicit
+                          an initializer.         type.
 
-## Array runtime diagnostics
+  `E2002`                 Undefined variable.     Declare the variable or
+                                                  correct its name.
 
-| Code | Category | Message / meaning | How to fix |
-|---|---|---|---|
-| `E2003` | Runtime | Unsupported array element type. | Use `int`, `float`, `string`, `boolean`, or `auto`. |
-| `E2004` | Runtime | Failed to allocate array storage or copy array data. | Check available memory and ensure allocation failures are handled correctly. |
-| `E2005` | Runtime | Array method called with the wrong number of arguments. | Supply the required number of arguments for the selected method. |
-| `E2006` | Runtime | An array operation received a value that is not a valid array. | Pass a properly initialized array. |
-| `E2007` | Runtime | Array size or capacity exceeds the supported integer return range. | Keep the result within the supported integer range. |
-| `E2008` | Runtime | Unknown `std:array` method. | Use an implemented array method. |
-| `E2041` | Runtime | Array index is not an integer. | Supply an integer index. |
-| `E2042` | Runtime | Array index is negative. | Supply a non-negative index. |
-| `E2043` | Runtime | Array mutation requires an assignable array variable or field. | Pass an array variable or supported member-access expression. |
-| `E2044` | Runtime | Value type does not match the array element type. | Supply a value compatible with the destination array's element type. |
-| `E2045` | Runtime | Array capacity exceeded. | Grow the destination array or provide sufficient initial capacity. |
-| `E2046` | Runtime | Array index is out of bounds. | Use an index from zero through `size - 1`. |
-| `E2047` | Runtime | Invalid array range. | Ensure `start <= end <= size`. |
-| `E2048` | Runtime | Array growth factor must be an integer greater than or equal to two. | Supply an integer factor of at least two. |
-| `E2049` | Runtime | Array capacity must be a positive integer. | Supply a positive integer capacity when creating the array. |
+  `E2003`                 Unsupported array       Use a supported element
+                          element type.           type or a declared
+                                                  construct type.
 
-Array ranges use the half-open interval `[start, end)`. The `carve` method creates a copy of the selected range, while `mend` appends copies of a source range to a destination array.
+  `E2004`                 Failed to allocate      Check available memory
+                          array storage or copy   and the requested array
+                          array data.             size.
 
-The `grow` method multiplies the existing capacity by the supplied growth factor. It does not change the array's size or automatically grow the array during insertion.
+  `E2005`                 Array method called     Supply the required
+                          with the wrong number   arguments for that array
+                          of arguments.           method.
 
-`E2002` remains reserved for undefined-variable errors and must not be used for array-capacity validation.
+  `E2006`                 Array operation         Pass a properly
+                          received an invalid     initialized array.
+                          array value.            
 
-## const runtime diagnostics
-| Code | Category | Message / meaning | How to fix |
-|---|---|---|---|
-| `E2050` | Runtime | Cannot assign to a constant variable. | You cannot reassign a value to a const marked variable after initialization. |
+  `E2007`                 Array size or capacity  Keep the array size and
+                          exceeds the supported   capacity within the
+                          integer return range.   supported range.
 
-### Implementation consistency
+  `E2009`                 Cannot access a field   Access fields on a
+                          on a value that is not  construct instance.
+                          a construct.            
 
-The array diagnostic codes above are the intended documentation assignments, not confirmation that the current source emits each code. Before considering them implemented, align the visitor with this table:
+  `E2010`                 Construct does not      Check the construct
+                          contain the requested   definition and correct
+                          field.                  the field name.
 
-- Index type validation should emit `E2041`.
-- Negative-index validation should emit `E2042`.
-- Mutable-target validation should emit `E2043`.
-- Element-type mismatch should emit `E2044`.
-- Capacity exhaustion should emit `E2045`.
-- Index bounds errors should emit `E2046`.
-- Invalid `carve` and `mend` ranges should emit `E2047`.
-- An invalid `grow` factor should emit `E2048`.
+  `E2011`                 Unsupported or unknown  Check the source
+                          AST node.               expression; if it should
+                                                  be supported, the
+                                                  interpreter may need a
+                                                  visitor implementation
+                                                  for it.
 
-The existing visitor draft uses some of these numbers for different array errors, so its diagnostic strings and codes need to be updated together. Do not change the established meanings of `E2036`–`E2040`.
+  `E2012`                 Construct nesting       Reduce the depth of
+                          exceeds the maximum     nested construct
+                          depth of 64.            initialization.
 
-Allocation failures may use `E2004` only where the corresponding allocation path is actually wired to the shared diagnostic reporter. The constructor's invalid-capacity diagnostic also needs its own unused code before it can be documented as an implemented structured diagnostic.
+  `E2013`                 Recursive construct     Change the construct
+                          field type detected.    definitions to avoid
+                                                  recursive default
+                                                  initialization.
 
-## Native builtin errors
+  `E2014`                 Unknown construct field Declare the referenced
+                          type.                   construct or correct its
+                                                  name.
 
-Raylib builtins currently validate their argument counts and types. Some implementations report invalid arguments using direct runtime messages rather than a structured diagnostic code.
+  `E2015`                 Failed to allocate a    Check available memory
+                          value.                  and handle the allocation
+                                                  failure.
 
-These messages are runtime failures, but they are **not assigned stable error codes in this reference yet**. Do not treat them as implemented `E20xx` diagnostics until the corresponding code paths use the shared diagnostic reporter.
+  `E2016`                 Undefined construct     Declare the construct or
+                          during instantiation.   correct its name.
 
-Examples of currently validated calls include:
+  `E2017`                 Duplicate field         Initialize each field
+                          initializer.            only once.
 
-- `rl:InitWindow(width, height, title)` — expects two integers and a string.
-- `rl:WindowShouldClose()` — expects no arguments.
-- `rl:BeginDrawing()` — expects no arguments.
-- `rl:EndDrawing()` — expects no arguments.
-- `rl:CloseWindow()` — expects no arguments.
-- `rl:ClearBackground(color)` — expects one color.
-- `rl:DrawRectangle(x, y, width, height, color)` — expects four integers and one color.
+  `E2018`                 Field initializer does  Provide a value matching
+                          not match the declared  the field's declared
+                          field type.             type.
 
-The recognized color constants include `rl:WHITE`, `rl:BLACK`, `rl:RED`, `rl:GREEN`, and `rl:BLUE`. Passing an unsupported or incorrectly typed value to a native function may produce a runtime failure.
+  `E2019`                 Failed to allocate a    Check available memory
+                          construct instance      and handle the allocation
+                          name.                   failure.
+
+  `E2020`                 Variable initializer    Use a value matching the
+                          does not match the      variable's declared type.
+                          declared type.          
+
+  `E2021`                 Unknown variable type.  Use a supported type or
+                                                  declare the referenced
+                                                  construct.
+
+  `E2022`                 Compound assignment     Use compatible numeric
+                          requires matching       operands of the same
+                          numeric types.          type.
+
+  `E2023`                 Assigned value does not Assign a value matching
+                          match the target's      the variable or field
+                          existing type.          type.
+
+  `E2024`                 Assigned construct type Assign a construct
+                          does not match the      instance of the expected
+                          target.                 type.
+
+  `E2025`                 Invalid assignment      Assign to a supported
+                          target during           variable or construct
+                          evaluation.             field.
+
+  `E2026`                 An `if`, `while`, or    Make the condition
+                          `for` condition is not  evaluate to `true` or
+                          boolean.                `false`.
+
+  `E2027`                 Arithmetic or           Use numeric operands.
+                          comparison operation    
+                          received a nonnumeric   
+                          operand.                
+
+  `E2028`                 Division or modulo by   Check that the divisor is
+                          zero.                   not zero.
+
+  `E2029`                 Unknown arithmetic      Check the expression;
+                          operator.               this is an internal
+                                                  interpreter fallback.
+
+  `E2030`                 Logical NOT requires a  Apply `!` to a boolean
+                          boolean operand.        expression.
+
+  `E2031`                 Unknown unary operator. Check the expression;
+                                                  this is an internal
+                                                  interpreter fallback.
+
+  `E2032`                 Undefined function.     Declare the function or
+                                                  correct its name and
+                                                  namespace.
+
+  `E2033`                 Function or method      Supply the number of
+                          called with the wrong   arguments required by the
+                          number of arguments.    declaration.
+
+  `E2034`                 Undefined construct     Declare the construct or
+                          during method-call      correct its name.
+                          resolution.             
+
+  `E2035`                 Requested method does   Declare the method or
+                          not exist on the        correct the construct or
+                          construct.              method name.
+
+  `E2036`                 Reference parameter     Pass an assignable
+                          requires a variable or  variable or construct
+                          member-access           field.
+                          expression.             
+
+  `E2037`                 Argument type does not  Pass a value matching the
+                          match its parameter     parameter's declared
+                          type.                   type.
+
+  `E2038`                 Failed to bind an       Check the argument and
+                          argument to its         parameter declarations;
+                          parameter.              if they are valid, this
+                                                  may indicate an internal
+                                                  allocation or binding
+                                                  failure.
+
+  `E2039`                 Returned value does not Return a value matching
+                          match the function's    the declared return type.
+                          declared return type.   
+
+  `E2040`                 Failed to allocate a    Check available memory
+                          return value.           and handle the allocation
+                                                  failure.
+
+  `E2041`                 Array index is not an   Supply an integer index.
+                          integer.                
+
+  `E2042`                 Array index is          Supply a non-negative
+                          negative.               index.
+
+  `E2043`                 Array mutation requires Pass an array variable or
+                          an assignable array     supported member-access
+                          variable or field.      expression.
+
+  `E2044`                 Value type does not     Add or assign a value
+                          match the array element compatible with the
+                          type.                   array's element type.
+
+  `E2045`                 Array capacity          Increase the array
+                          exceeded.               capacity before adding
+                                                  more elements.
+
+  `E2046`                 Array index is out of   Use an index from `0`
+                          bounds.                 through `size - 1`.
+
+  `E2047`                 Invalid array range.    Ensure
+                                                  `start <= end <= size`.
+
+  `E2048`                 Array growth factor     Supply an integer growth
+                          must be an integer of   factor greater than or
+                          at least two.           equal to `2`.
+
+  `E2049`                 Array capacity must be  Supply a positive integer
+                          a positive integer.     capacity.
+
+  `E2050`                 Cannot modify a         Do not assign to a
+                          constant value.         constant, mutate its
+                                                  array, or pass it to a
+                                                  mutable reference
+                                                  parameter.
+
+  `E2057`                 Array requires exactly  Provide one element type,
+                          one element type        such as
+                          argument.               `std:array[int](8)`.
+
+  `E2058`                 `typeof` received an    Pass a supported
+                          invalid expression.     expression to `typeof`.
+
+  `E2059`                 `typeof` encountered an Initialize the variable
+                          uninitialized value.    before checking its type.
+
+  `E2060`                 `typeof` encountered an Use `typeof` with a
+                          unsupported value type. supported runtime value.
+
+  `E2061`                 Timer function received Call `std:timer.begin()`
+                          unexpected arguments.   or `std:timer.end()`
+                                                  without arguments.
+
+  `E2062`                 Timer ended before it   Call `std:timer.begin()`
+                          was started.            before `std:timer.end()`.
+
+  `E2063`                 Timer clock operation   Check system clock
+                          failed.                 availability; retry or
+                                                  report the system-level
+                                                  failure.
+  -------------------------------------------------------------------------
+
+## Builtin errors
+
+  -----------------------------------------------------------------------
+  Code                    Meaning                 How to fix
+  ----------------------- ----------------------- -----------------------
+  `E3001`                 Builtin function        Pass an argument of the
+                          received an argument of type required by the
+                          an invalid type.        builtin.
+
+  `E3002`                 Numeric arguments must  Use all `int` arguments
+                          use matching numeric    or all `float`
+                          types.                  arguments.
+
+  `E3003`                 `rl:InitWindow`         Pass `width`, `height`,
+                          received the wrong      and `title`.
+                          number of arguments.    
+
+  `E3004`                 `rl:InitWindow`         Pass two integers
+                          received arguments of   followed by a string.
+                          the wrong types.        
+  -----------------------------------------------------------------------
 
 ## Notes
 
-- A code is considered implemented only when an actual code path emits it through the shared diagnostic system.
-- `E1101`–`E1122` describe parser conditions only where the corresponding paths are wired to the diagnostic reporter; reserved codes should be marked accordingly.
-- `E2001` is the runtime diagnostic for an uninitialized `auto` variable.
-- `E2002` is reserved for undefined-variable failures; verify its emission path before treating it as fully implemented.
-- `E2009` and `E2010` have been confirmed by runtime tests.
-- `E2011` is documented for the visitor's unsupported-AST fallback; verify that path if it is exercised.
-- `E2012`–`E2017` document construct initialization and instantiation errors; verify each path through the shared diagnostic reporter.
-- `E2018` reports incompatible construct field initializers, and `E2019` reports failure to allocate a construct instance name. Both were added during construct-instantiation cleanup and require runtime verification.
-- `E2020`–`E2025` document variable type checking and assignment errors introduced during the earlier cleanup. Verify each individual error path before considering the full set confirmed.
-- `E2026` is used for non-boolean conditions in `if`, `while`, and `for` statements. Runtime emission has been confirmed. Source locations should be tested separately for these control-flow nodes.
-- `E2027`, `E2028`, and `E2030` have been confirmed by runtime tests. Their reported source locations have also been verified with test output.
-- Mixed numeric arithmetic accepts `int` and `float` operands in any combination. Arithmetic returns an `int` when both operands are integers and a `float` when either operand is a float. Numeric comparisons accept mixed operands and return a boolean.
-- `E2029` and `E2031` are internal fallback diagnostics. Their emission paths have not yet been confirmed by runtime tests.
-- `E2032`–`E2040` document function and method call validation, argument binding, return-type checking, and allocation failures. Verify that the corresponding implementation paths emit these codes before considering the full set confirmed.
-- Array diagnostics `E2003`–`E2008` remain provisional until their emission paths have been verified.
-- `E2002` must not be reused for array-capacity errors while it remains assigned to undefined variables.
-- Raylib builtin argument failures have not yet been assigned stable structured diagnostic codes.
-- Allocation failures and other internal failures may still be reported separately from the shared diagnostic system.
-- `E1001` is the lexer diagnostic for an unknown character. Its emission has been observed in runtime output; memory ownership and cleanup should also be verified with Valgrind after the diagnostic string ownership fix.
+-   Error codes are unique: each code has one meaning.
+-   `E1119` and `E2008` are not listed because they were not found in
+    the current source scan.
+-   Array ranges use the half-open interval `[start, end)`: the start is
+    included and the end is excluded.
+-   `std:array.carve` copies the selected range. `std:array.mend`
+    appends copies of a source range to a destination array.
+-   `std:array.grow` multiplies capacity by the supplied growth factor.
+    It does not change the array's size or automatically grow it during
+    insertion.
+-   `E0000` is an internal fallback used when a diagnostic has no code;
+    it is not a normal language error.
