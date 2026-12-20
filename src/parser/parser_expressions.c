@@ -124,21 +124,21 @@ ast_T* parserParseBooleanExpression(parser_T* parser, scope_T* scope) {
  */
 
 ast_T* parserParseUnaryExpression(parser_T* parser, scope_T* scope) {
-	if (parser->currentToken->type == TOKEN_NOT) {
+	if (parser->currentToken->type == TOKEN_NOT || parser->currentToken->type == TOKEN_MINUS) {
 		token_T* operationToken = parser->currentToken;
 		int operationType = parser->currentToken->type;
-		parserEat(parser, TOKEN_NOT);
-		
+		parserEat(parser, operationType);
+
 		ast_T* operand = parserParseUnaryExpression(parser, scope);
-		
+
 		ast_T* operation = astInit(AST_UNARY_OPERATION);
 		parserSetNodeLocation(operation, operationToken);
 		operation->unaryOperationOperand = operand;
 		operation->unaryOperationType = operationType;
 		operation->scope = scope;
-		
+
 		return operation;
 	}
-	
+
 	return parserParsePrimaryExpression(parser, scope);
 }

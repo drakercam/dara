@@ -1,0 +1,61 @@
+@import("rl");
+@import("std:core");
+
+construct Box {
+    Rectangle rect;
+    int speed_x;
+    int speed_y;
+
+    func step(Box& box, int screen_w, int screen_h) -> noval {
+        box.rect.x += box.speed_x;
+        box.rect.y += box.speed_y;
+
+        if (box.rect.x <= 0) {
+            box.rect.x = 0;
+            box.speed_x = -box.speed_x;
+        } else {
+            if (box.rect.x + box.rect.width >= screen_w) {
+                box.rect.x = screen_w - box.rect.width;
+                box.speed_x = -box.speed_x;
+            }
+        }
+
+        if (box.rect.y <= 0) {
+            box.rect.y = 0;
+            box.speed_y = -box.speed_y;
+        } else {
+            if (box.rect.y + box.rect.height >= screen_h) {
+                box.rect.y = screen_h - box.rect.height;
+                box.speed_y = -box.speed_y;
+            }
+        }
+    }
+}
+
+func main() -> noval {
+    const int WIDTH = 800;
+    const int HEIGHT = 600;
+
+    Box box = construct Box(
+        .rect = rl:Rectangle(120, 90, 80, 80),
+        .speed_x = 4,
+        .speed_y = 3
+    );
+
+    rl:InitWindow(WIDTH, HEIGHT, "Dara Bouncing Box");
+    rl:SetTargetFPS(60);
+
+    while (!rl:WindowShouldClose()) {
+        Box.step(box, WIDTH, HEIGHT);
+
+        rl:BeginDrawing();
+        rl:ClearBackground(rl:Color(255, 0, 255, 255));
+        rl:DrawRectangle(box.rect.x, box.rect.y, box.rect.width, box.rect.height, rl:Color(0, 0, 255, 255));
+        rl:DrawFPS(10, 10);
+        rl:EndDrawing();
+    }
+
+    rl:CloseWindow();
+}
+
+main();

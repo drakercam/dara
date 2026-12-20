@@ -168,39 +168,50 @@
 
 		// Otherwise, parse a field declaration as before.
 
-		// Store the declared type
-		char* fieldType = parser->currentToken->value;
 
-		if (!String_compare(fieldType, "var") && !String_compare(fieldType, "auto") && !String_compare(fieldType, "int") &&
-			!String_compare(fieldType, "float") && !String_compare(fieldType, "bool") && !String_compare(fieldType, "color") &&
-			!String_compare(fieldType, "string") && !String_compare(fieldType, "array") && !parserIsConstructType(scope, fieldType)) 
-		{
+		// Parse the declared type, including optional module qualification.
+		char* fieldType = parserParseQualifiedConstructName(parser, scope);
+
+		bool isBuiltinType =
+			String_compare(fieldType, "var") ||
+			String_compare(fieldType, "auto") ||
+			String_compare(fieldType, "int") ||
+			String_compare(fieldType, "float") ||
+			String_compare(fieldType, "bool") ||
+			String_compare(fieldType, "color") ||
+			String_compare(fieldType, "string") ||
+			String_compare(fieldType, "array");
+
+		bool isConstruct = parserIsConstructType(scope, fieldType);
+		bool isNativeType = moduleRegistryGetNativeType(parser->modules, fieldType) != nullptr;
+
+		if (!isBuiltinType && !isConstruct && !isNativeType) {
 			char message[256];
 			snprintf(message, sizeof(message), "Unknown field type '%s'.", fieldType);
 			parserReportError(parser, "E1111", message);
+			Memory_free(fieldType);
 			exit(1);
 		}
 
-		// Preserve var as an alias for auto
-		if (String_compare(fieldType, "var")) fieldType = "auto";
-		
-		char* fieldTypeCopy = Memory_alloc_zero(char, String_length(fieldType) + 1);
-		IF_NULLPTR_EXIT(fieldTypeCopy, "Failed to allocate field type", 1);
-		
-		String_copy(fieldTypeCopy, fieldType);
+		// Preserve var as an alias for auto.
+		if (String_compare(fieldType, "var")) {
+			Memory_free(fieldType);
+			fieldType = Memory_alloc_zero(char, 5);
+			IF_NULLPTR_EXIT(fieldType, "Failed to allocate field type", 1);
+			String_copy(fieldType, "auto");
+		}
 
-		parserEat(parser, TOKEN_ID);
 
 		if (parser->currentToken->type != TOKEN_ID) {
 			parserReportError(parser, "E1112", "Expected a field name.");
-			Memory_free(fieldTypeCopy);
+			Memory_free(fieldType);
 			exit(1);
 		}
 		
 		char* fieldName = Memory_alloc_zero(char, String_length(parser->currentToken->value));
 		if (fieldName == nullptr) {
 			LOG_ERROR("Failed to allocate field name");
-			Memory_free(fieldTypeCopy);
+			Memory_free(fieldType);
 			exit(1);
 		}
 		String_copy(fieldName, parser->currentToken->value);
@@ -215,7 +226,7 @@
 		if (newFields == nullptr) {
 			LOG_ERROR("Failed to allocate construct fields");
 			Memory_free(fieldName);
-			Memory_free(fieldTypeCopy);
+			Memory_free(fieldType);
 			exit(1);
 		}
 		ast->constructDefinitionFields = newFields;
@@ -225,13 +236,13 @@
 		if (newTypes == nullptr) {
 			LOG_ERROR("Failed to allocate construct field types");
 			Memory_free(fieldName);
-			Memory_free(fieldTypeCopy);
+			Memory_free(fieldType);
 			exit(1);
 		}
 		ast->constructDefinitionFieldTypes = newTypes;
 
 		ast->constructDefinitionFields[ast->constructDefinitionFieldsSize] = fieldName;
-		ast->constructDefinitionFieldTypes[ast->constructDefinitionFieldsSize] = fieldTypeCopy;
+		ast->constructDefinitionFieldTypes[ast->constructDefinitionFieldsSize] = fieldType;
 		ast->constructDefinitionFieldsSize = newSize;
 	}
 	

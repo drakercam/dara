@@ -563,8 +563,14 @@ static ast_T* parserParseQualifiedExpression(parser_T* parser, scope_T* scope, s
 		return constructor;
 	}
 
-	// A qualified name followed by '(' is a function call.
+	// A qualified native type followed by '(' is a type constructor.
 	if (parser->currentToken->type == TOKEN_LEFTPAREN) {
+		if (moduleRegistryGetNativeType(parser->modules, qualifiedName) != nullptr) {
+			ast_T* constructor = parserParseTypeConstructor(parser, scope, qualifiedName, location);
+			Memory_free(qualifiedName);
+			return constructor;
+		}
+
 		ast_T* functionCall = parserParseFunctionCallNamed(parser, scope, qualifiedName);
 		Memory_free(qualifiedName);
 		return functionCall;

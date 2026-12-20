@@ -165,64 +165,58 @@ ast_T* parserParseTypeConstructor(parser_T* parser, scope_T* scope, const char* 
 
 	String_copy(constructor->typeConstructorName, typeName);
 
-	// Parse generic type arguments.
-	parserEat(parser, TOKEN_LEFTBRACKET);
+	// Parse optional generic type arguments.
+	if (parser->currentToken->type == TOKEN_LEFTBRACKET) {
+		parserEat(parser, TOKEN_LEFTBRACKET);
 
-	while (true) {
-		if (parser->currentToken->type != TOKEN_ID) {
-			parserReportError(parser, "E1123", "Expected a type name.");
-			astFree(constructor);
-			exit(1);
+		while (true) {
+			if (parser->currentToken->type != TOKEN_ID) {
+				parserReportError(parser, "E1123", "Expected a type name.");
+				astFree(constructor);
+				exit(1);
+			}
+
+			const char* typeArgument = parser->currentToken->value;
+
+			char** newArguments = Memory_realloc(constructor->typeConstructorTypeArguments, constructor->typeConstructorTypeArgumentsSize + 1);
+
+			if (newArguments == nullptr) {
+				LOG_ERROR("Failed to allocate generic type arguments.");
+				astFree(constructor);
+				exit(1);
+			}
+
+			constructor->typeConstructorTypeArguments = newArguments;
+
+			char* argumentCopy = Memory_alloc_zero(char, String_length(typeArgument) + 1);
+
+			if (argumentCopy == nullptr) {
+				LOG_ERROR("Failed to allocate generic type argument.");
+				astFree(constructor);
+				exit(1);
+			}
+
+			String_copy(argumentCopy, typeArgument);
+
+			constructor->typeConstructorTypeArguments[constructor->typeConstructorTypeArgumentsSize] = argumentCopy;
+
+			constructor->typeConstructorTypeArgumentsSize++;
+
+			parserEat(parser, TOKEN_ID);
+
+			if (parser->currentToken->type != TOKEN_COMMA) {
+				break;
+			}
+
+			parserEat(parser, TOKEN_COMMA);
 		}
 
-		const char* typeArgument = parser->currentToken->value;
-
-		char** newArguments = Memory_realloc(
-			constructor->typeConstructorTypeArguments,
-			sizeof(char*) * (constructor->typeConstructorTypeArgumentsSize + 1)
-		);
-
-		if (newArguments == nullptr) {
-			LOG_ERROR("Failed to allocate generic type arguments.");
-			astFree(constructor);
-			exit(1);
-		}
-
-		constructor->typeConstructorTypeArguments = newArguments;
-
-		char* argumentCopy = Memory_alloc_zero(
-			char,
-			String_length(typeArgument) + 1
-		);
-
-		if (argumentCopy == nullptr) {
-			LOG_ERROR("Failed to allocate generic type argument.");
-			astFree(constructor);
-			exit(1);
-		}
-
-		String_copy(argumentCopy, typeArgument);
-
-		constructor->typeConstructorTypeArguments[
-			constructor->typeConstructorTypeArgumentsSize
-		] = argumentCopy;
-
-		constructor->typeConstructorTypeArgumentsSize++;
-
-		parserEat(parser, TOKEN_ID);
-
-		if (parser->currentToken->type != TOKEN_COMMA) {
-			break;
-		}
-
-		parserEat(parser, TOKEN_COMMA);
+		parserEat(parser, TOKEN_RIGHTBRACKET);
 	}
 
-	parserEat(parser, TOKEN_RIGHTBRACKET);
-
-	// Constructor arguments are optional.
+	// Parse constructor arguments.
 	if (parser->currentToken->type != TOKEN_LEFTPAREN) {
-		parserReportError(parser, "E1124", "Expected '(' after generic type arguments.");
+		parserReportError(parser, "E1124", "Expected '(' after type name.");
 		astFree(constructor);
 		exit(1);
 	}
@@ -235,10 +229,7 @@ ast_T* parserParseTypeConstructor(parser_T* parser, scope_T* scope, const char* 
 
 			size_t newSize = constructor->typeConstructorArgumentsSize + 1;
 
-			ast_T** newArguments = Memory_realloc(
-				constructor->typeConstructorArguments,
-				sizeof(ast_T*) * newSize
-			);
+			ast_T** newArguments = Memory_realloc(constructor->typeConstructorArguments, newSize);
 
 			if (newArguments == nullptr) {
 				LOG_ERROR("Failed to allocate type constructor arguments.");

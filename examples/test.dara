@@ -1,17 +1,26 @@
-@import("std:array");
-@import("std:core");
+@import("rl");
 
-func main() -> noval {
-    std:core.print("Hello, World");
-    
-    array testArray = std:array[int](3);
-    std:array.add(testArray, 1);
-    std:array.add(testArray, 2);
-    std:array.add(testArray, 3);
-    
-    for (int i = 0; i < std:array.size(testArray); i += 1) {
-        std:core.print(std:core.typeof(std:array.at(testArray, i)));
-    }
+func testProgram() -> noval {
+	Color red = rl:Color(255, 0, 0, 255);
+
+	red.g = 100;
+
+    Color blue = rl:Color(0, 0, 255, 255);
+    Rectangle rect = rl:Rectangle(100, 100, 200, 100);
+
+	rl:InitWindow(800, 600, "Dara Raylib");
+	rl:SetTargetFPS(120);
+
+	while (!rl:WindowShouldClose()) 
+    {
+		rl:BeginDrawing();
+		rl:ClearBackground(red);
+		rl:DrawRectangle(rect.x, rect.y, rect.width, rect.height, blue);
+		rl:DrawFPS(10, 10);
+		rl:EndDrawing();
+	}
+
+	rl:CloseWindow();
 }
 
-main();
+testProgram();

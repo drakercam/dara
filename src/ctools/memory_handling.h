@@ -32,6 +32,10 @@
 // copy an array of memory from src to dest of type and count
 #define Memory_copy_array(dest, src, type, count) \
 	memcpy((dest), (src), sizeof(type) * (count))
+	
+// set a block of memory to a byte value
+#define Memory_set(ptr, value, size) \
+	memset((ptr), (value), (size))
 
 // free an allocation and nullify the pointer
 #define Memory_free(ptr) \

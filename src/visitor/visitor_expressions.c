@@ -273,6 +273,24 @@ value_T* visitorVisitUnaryOperation(visitor_T* visitor, ast_T* node) {
 	}
 	
 	switch(node->unaryOperationType) {
+		case TOKEN_MINUS: {
+			if (operand->type == VALUE_INT) {
+				int64_t result = -operand->intValue;
+				valueFree(operand);
+				return valueInitInt(result);
+			}
+
+			if (operand->type == VALUE_FLOAT) {
+				double result = -operand->floatValue;
+				valueFree(operand);
+				return valueInitFloat(result);
+			}
+
+			visitorReportDiagnostic(visitor, node, "E2027", "Unary minus requires a numeric operand.");
+			valueFree(operand);
+			return nullptr;
+		}
+		
 		case TOKEN_NOT: {
 			if (operand->type != VALUE_BOOLEAN) {
 				visitorReportDiagnostic(visitor, node, "E2030", "Logical NOT requires a boolean operand.");

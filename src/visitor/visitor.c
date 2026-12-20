@@ -132,25 +132,43 @@ value_T* visitorVisit(visitor_T* visitor, ast_T* node) {
 
 			IF_NULLPTR_RETURN_RESULT(object, "Object is nullptr.", nullptr);
 
-			if (object->type != VALUE_CONSTRUCT) {
-				visitorReportDiagnostic(visitor, node, "E2009", "Cannot access a field on a value that is not a construct.");
-				valueFree(object);
-				return nullptr;
-			}
+			value_T* field = nullptr;
 
-			value_T* field = valueConstructGetField(object, node->memberAccessField);
+			if (object->type == VALUE_CONSTRUCT) {
+				field = valueConstructGetField(
+					object,
+					node->memberAccessField
+				);
+
+				if (field != nullptr) {
+					field = valueCopy(field);
+				}
+			}
+			else if (object->type == VALUE_NATIVE) {
+				nativeType_T* nativeType = (nativeType_T*)object->nativeValue.type;
+
+				if (nativeType != nullptr && nativeType->getField != nullptr) {
+					field = nativeType->getField(
+						object->nativeValue.data,
+						node->memberAccessField
+					);
+				}
+			}
+			else {
+				visitorReportDiagnostic(visitor, node, "E2009", "Cannot access a field on a value that is not a construct or native type.");
+			}
 
 			if (field == nullptr) {
-				visitorReportDiagnostic(visitor, node, "E2010", "Construct does not contain the requested field.");
+				if (object->type == VALUE_CONSTRUCT || object->type == VALUE_NATIVE) {
+					visitorReportDiagnostic(visitor, node, "E2010", "Value does not contain the requested field.");
+				}
 				valueFree(object);
 				return nullptr;
 			}
-
-			value_T* result = valueCopy(field);
 
 			valueFree(object);
 
-			return result;
+			return field;
 		}
 		
 		case AST_NOOP:

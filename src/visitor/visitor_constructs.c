@@ -62,25 +62,36 @@ value_T* visitorCreateDefaultConstruct(visitor_T* visitor, scope_T* scope, ast_T
         else if (strcmp(fieldType, "auto") == 0) {
             fieldValue = valueInit(VALUE_NULL);
         }
-        else {
-            ast_T* nestedDefinition = moduleRegistryGetConstructDefinition(visitor->modules, scope, fieldType);
+		else {
+			nativeType_T* nativeType = moduleRegistryGetNativeType(visitor->modules, fieldType);
 
-            if (!nestedDefinition) {
-                visitorReportDiagnostic(visitor, definition, "E2014", "Unknown construct field type.");
-                valueFree(instance);
-                return (void*)0;
-            }
+			if (nativeType != nullptr) {
+				void* defaultData = Memory_alloc_zero(char, nativeType->size);
 
-            nestedConstruct = true;
+				if (defaultData != nullptr) {
+					fieldValue = valueInitNative(nativeType, defaultData);
+					Memory_free(defaultData);
+				}
+			} else {
+				ast_T* nestedDefinition = moduleRegistryGetConstructDefinition(visitor->modules, scope, fieldType);
 
-            fieldValue = visitorCreateDefaultConstruct(
-                visitor,
-                scope,
-                nestedDefinition,
-                typeStack,
-                depth + 1
-            );
-        }
+				if (!nestedDefinition) {
+					visitorReportDiagnostic(visitor, definition, "E2014", "Unknown construct field type.");
+					valueFree(instance);
+					return nullptr;
+				}
+
+				nestedConstruct = true;
+
+				fieldValue = visitorCreateDefaultConstruct(
+					visitor,
+					scope,
+					nestedDefinition,
+					typeStack,
+					depth + 1
+				);
+			}
+		}
 
         if (!fieldValue) {
             if (!nestedConstruct) {

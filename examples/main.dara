@@ -1,8 +1,10 @@
 @import("examples/modules/player.dara");
+@import("examples/test.dara");
 
 namespace main {
     func start() -> noval {
         player:create_player();
+        test:testProgram();
     }
 }
 

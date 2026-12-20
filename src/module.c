@@ -269,19 +269,36 @@ nativeType_T* moduleRegistryGetNativeType(moduleRegistry_T* registry, const char
 		return module->defaultType;
 	}
 
-	// Otherwise, resolve the module prefix and look up its named type.
+	// Resolve qualified native types.
 	module_T* matchingModule = nullptr;
 	size_t matchingLength = 0;
 
 	getMatchingModuleLength(registry, qualifiedName, &matchingModule, &matchingLength);
 
-	if (matchingModule == nullptr) {
-		return nullptr;
+	if (matchingModule != nullptr) {
+		const char* typeName = qualifiedName + matchingLength + 1;
+		return moduleGetNativeType(matchingModule, typeName);
 	}
 
-	const char* typeName = qualifiedName + matchingLength + 1;
+	// Resolve unqualified native types across registered modules.
+	nativeType_T* matchingType = nullptr;
 
-	return moduleGetNativeType(matchingModule, typeName);
+	for (size_t i = 0; i < registry->modulesSize; ++i) {
+		nativeType_T* type = moduleGetNativeType(registry->modules[i], qualifiedName);
+
+		if (type == nullptr) {
+			continue;
+		}
+
+		// Ambiguous native type names are not resolved.
+		if (matchingType != nullptr) {
+			return nullptr;
+		}
+
+		matchingType = type;
+	}
+
+	return matchingType;
 }
 
 nativeType_T* moduleRegisterNativeType(module_T* module, const char* name, size_t size) {
