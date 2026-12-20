@@ -1,7 +1,9 @@
-@import("examples/modules/player");
+@import("examples/modules/player.dara");
 
-func main() -> noval {
-    player:create_player();
+namespace main {
+    func start() -> noval {
+        player:create_player();
+    }
 }
 
-main();
+main:start();

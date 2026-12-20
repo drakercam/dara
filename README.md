@@ -9,11 +9,7 @@
 
 # dara v0.9
 
-dara is a small, extendable interpreted programming language written in C. It combines a compact, statically declared syntax with runtime values, user-defined constructs, namespaces, source modules, and native C integrations.
-
-## Quick Note
-
-The current state of dara is only buildable for linux as I develop on debian 13 trixie. It is currently in progress to get the build system working for windows and web as well via emscripten.
+Dara is a small, extensible interpreted programming language written in C. It combines a compact, statically declared syntax with runtime values, user-defined constructs, namespaces, source modules, and native C integrations.
 
 ## Quick example
 
@@ -62,7 +58,7 @@ sudo make install
 | `float` | Floating-point number |
 | `string` | String value |
 | `bool` | Boolean value (`true` or `false`) |
-| `auto/var` | Infers its type from the initializer; also used for flexible return values |
+| `auto` | Infers its type from the initializer; also used for flexible return values |
 | `noval` | No-value return type |
 | `construct` | Generic construct type |
 | `array` | Native array type provided by `std:array` |
