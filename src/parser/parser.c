@@ -353,7 +353,7 @@ ast_T* parserParseImport(parser_T* parser) {
 
 	if (parser->currentToken->type != TOKEN_ID ||
 		!String_compare(parser->currentToken->value, "import")) {
-		parserReportError(parser, "E1107", "Expected 'import' after '@'.");
+		parserReportError(parser, "E1125", "Expected 'import' after '@'.");
 		exit(1);
 	}
 
@@ -361,7 +361,7 @@ ast_T* parserParseImport(parser_T* parser) {
 	parserEat(parser, TOKEN_LEFTPAREN);
 
 	if (parser->currentToken->type != TOKEN_STRING) {
-		parserReportError(parser, "E1108", "Expected a module name string in import directive.");
+		parserReportError(parser, "E1126", "Expected a module name string in import directive.");
 		exit(1);
 	}
 

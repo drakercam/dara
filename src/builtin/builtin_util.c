@@ -11,7 +11,7 @@ static value_T* builtinFunctionTimerBegin(visitor_T* visitor, ast_T** args, int 
         visitorReportDiagnostic(
             visitor,
             argsSize > 0 ? args[0] : NULL,
-            "E2034",
+            "E2061",
             "timer_begin expects no arguments."
         );
 
@@ -22,7 +22,7 @@ static value_T* builtinFunctionTimerBegin(visitor_T* visitor, ast_T** args, int 
         visitorReportDiagnostic(
             visitor,
             NULL,
-            "E2036",
+            "E2063",
             "Failed to start the performance timer."
         );
 
@@ -42,7 +42,7 @@ static value_T* builtinFunctionTimerEnd(visitor_T* visitor, ast_T** args, int ar
         visitorReportDiagnostic(
             visitor,
             argsSize > 0 ? args[0] : NULL,
-            "E2034",
+            "E2061",
             "timer_end expects no arguments."
         );
 
@@ -53,7 +53,7 @@ static value_T* builtinFunctionTimerEnd(visitor_T* visitor, ast_T** args, int ar
         visitorReportDiagnostic(
             visitor,
             NULL,
-            "E2035",
+            "E2062",
             "timer_end called before std:timer.begin."
         );
 
@@ -66,7 +66,7 @@ static value_T* builtinFunctionTimerEnd(visitor_T* visitor, ast_T** args, int ar
         visitorReportDiagnostic(
             visitor,
             NULL,
-            "E2036",
+            "E2063",
             "Failed to read the performance timer."
         );
 

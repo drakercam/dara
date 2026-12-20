@@ -784,13 +784,13 @@ value_T* builtinFunctionArrayMend(visitor_T* visitor, ast_T** args, int argsSize
 
 value_T* builtinFunctionArrayErase(visitor_T* visitor, ast_T** args, int argsSize) {
     if (!arrayValidateArgumentCount(visitor, args, argsSize, 2)) {
-        return NULL;
+        return nullptr;
     }
 
     value_T* argument = arrayGetMutableArgument(visitor, args[0]);
 
     if (!argument) {
-        return NULL;
+        return nullptr;
     }
 
     array_T* array = arrayGetData(argument);
@@ -798,18 +798,18 @@ value_T* builtinFunctionArrayErase(visitor_T* visitor, ast_T** args, int argsSiz
     size_t index;
 
     if (!arrayEvaluateIndex(visitor, args[1], &index)) {
-        return NULL;
+        return nullptr;
     }
 
     if (index >= array->size) {
         visitorReportDiagnostic(
             visitor,
             args[0],
-            "E2041",
+            "E2046",
             "Array index is out of bounds."
         );
 
-        return NULL;
+        return nullptr;
     }
 
     valueFree(array->elements[index]);
@@ -819,7 +819,7 @@ value_T* builtinFunctionArrayErase(visitor_T* visitor, ast_T** args, int argsSiz
     }
 
     array->size--;
-    array->elements[array->size] = NULL;
+    array->elements[array->size] = nullptr;
 
     return valueInit(VALUE_NULL);
 }

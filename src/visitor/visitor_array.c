@@ -42,7 +42,7 @@ value_T* visitorConstructNativeArray(visitor_T* visitor, const ast_T* node) {
     }
 
     if (node->typeConstructorTypeArgumentsSize != 1) {
-		visitorReportDiagnostic(visitor, node, "E2049", "Array requires exactly one element type argument.");
+		visitorReportDiagnostic(visitor, node, "E2057", "Array requires exactly one element type argument.");
 		return nullptr;
 	}
 
