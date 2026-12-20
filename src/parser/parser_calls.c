@@ -2,8 +2,11 @@
 
 #include <stdlib.h>
 #include <stdio.h>
-#include <string.h>
+#include <stddef.h>
 
+#include "../ctools/string_handling.h"
+#include "../ctools/memory_handling.h"
+#include "../ctools/error_handling.h"
 
 /*
  * Parses a function name that may contain namespace qualification,
@@ -23,18 +26,18 @@
  char* parserParseQualifiedFunctionName(parser_T* parser) {
     if (parser->currentToken->type != TOKEN_ID) {
         parserReportError(parser, "E1106", "Expected a function name.");
-		exit(EXIT_FAILURE);
+		exit(1);
     }
 
-    size_t nameLength = strlen(parser->currentToken->value);
-    char* name = calloc(nameLength + 1, sizeof(char));
+    size_t nameLength = String_length(parser->currentToken->value);
+    char* name = Memory_alloc_zero(char, nameLength + 1);
 
-    if (name == (void*)0) {
-        printf("Failed to allocate function name\n");
-        exit(EXIT_FAILURE);
+    if (name == nullptr) {
+        LOG_ERROR("Failed to allocate function name");
+        exit(1);
     }
 
-    strcpy(name, parser->currentToken->value);
+    String_copy(name, parser->currentToken->value);
     parserEat(parser, TOKEN_ID);
 
     while (parser->currentToken->type == TOKEN_COLON) {
@@ -42,32 +45,25 @@
 
         if (parser->currentToken->type != TOKEN_ID) {
             parserReportError(parser, "E1107", "Expected an identifier after ':'.");
-			free(name);
-			exit(EXIT_FAILURE);
+			Memory_free(name);
+			exit(1);
         }
 
         const char* segment = parser->currentToken->value;
         size_t segmentLength = strlen(segment);
+		
+		char* expandedName = Memory_realloc(name, nameLength + segmentLength + 2);
 
-        char* expandedName = realloc(
-            name,
-            nameLength + segmentLength + 2
-        );
-
-        if (expandedName == (void*)0) {
-            printf("Failed to allocate qualified function name\n");
-            free(name);
-            exit(EXIT_FAILURE);
+        if (expandedName == nullptr) {
+            LOG_ERROR("Failed to allocate qualified function name");
+            Memory_free(name);
+            exit(1);
         }
 
         name = expandedName;
         name[nameLength] = ':';
-
-        memcpy(
-            name + nameLength + 1,
-            segment,
-            segmentLength + 1
-        );
+		
+		Memory_copy(name + nameLength + 1, segment, segmentLength + 1);
 
         nameLength += segmentLength + 1;
 
@@ -92,57 +88,50 @@
 
 ast_T* parserParseFunctionCallNamed(parser_T* parser, scope_T* scope, const char* functionName) {
     ast_T* functionCall = astInit(AST_FUNCTION_CALL);
+	
+	functionCall->functionCallName = Memory_alloc_zero(char, String_length(functionName) + 1);
 
-    functionCall->functionCallName = calloc(
-        strlen(functionName) + 1,
-        sizeof(char)
-    );
-
-    if (functionCall->functionCallName == (void*)0) {
-        printf("Failed to allocate function call name\n");
+    if (functionCall->functionCallName == nullptr) {
+        LOG_ERROR("Failed to allocate function call name");
         astFree(functionCall);
-        exit(EXIT_FAILURE);
+        exit(1);
     }
 
-    strcpy(functionCall->functionCallName, functionName);
+	String_copy(functionCall->functionCallName, functionName);
 
-    parserEat(parser, TOKEN_LEFTPAREN);
+	parserEat(parser, TOKEN_LEFTPAREN);
 
-    if (parser->currentToken->type != TOKEN_RIGHTPAREN) {
-        while (1) {
-            ast_T* argument = parserParseComparison(parser, scope);
+	if (parser->currentToken->type != TOKEN_RIGHTPAREN) {
+		while (true) {
+			ast_T* argument = parserParseBooleanExpression(parser, scope);
 
-            size_t newSize =
-                functionCall->functionCallArgumentsSize + 1;
+			size_t newSize = functionCall->functionCallArgumentsSize + 1;
+			
+			ast_T** newArguments = Memory_realloc(functionCall->functionCallArguments, newSize);
 
-            ast_T** newArguments = realloc(
-                functionCall->functionCallArguments,
-                newSize * sizeof(ast_T*)
-            );
+			if (newArguments == nullptr) {
+				LOG_ERROR("Failed to allocate function arguments");
+				astFree(argument);
+				astFree(functionCall);
+				exit(1);
+			}
 
-            if (newArguments == (void*)0) {
-                printf("Failed to allocate function arguments\n");
-                astFree(argument);
-                astFree(functionCall);
-                exit(EXIT_FAILURE);
-            }
+			functionCall->functionCallArguments = newArguments;
+			functionCall->functionCallArguments[newSize - 1] = argument;
+			functionCall->functionCallArgumentsSize = newSize;
 
-            functionCall->functionCallArguments = newArguments;
-            functionCall->functionCallArguments[newSize - 1] = argument;
-            functionCall->functionCallArgumentsSize = newSize;
+			if (parser->currentToken->type != TOKEN_COMMA) {
+				break;
+			}
 
-            if (parser->currentToken->type != TOKEN_COMMA) {
-                break;
-            }
+			parserEat(parser, TOKEN_COMMA);
+		}
+	}
 
-            parserEat(parser, TOKEN_COMMA);
-        }
-    }
+	parserEat(parser, TOKEN_RIGHTPAREN);
+	functionCall->scope = scope;
 
-    parserEat(parser, TOKEN_RIGHTPAREN);
-    functionCall->scope = scope;
-
-    return functionCall;
+	return functionCall;
 }
 
 /*
@@ -158,9 +147,119 @@ ast_T* parserParseFunctionCallNamed(parser_T* parser, scope_T* scope, const char
  */
 
 ast_T* parserParseFunctionCall(parser_T* parser, scope_T* scope) {
-    return parserParseFunctionCallNamed(
-        parser,
-        scope,
-        parser->previousToken->value
-    );
+	return parserParseFunctionCallNamed(parser, scope, parser->previousToken->value);
+}
+
+ast_T* parserParseTypeConstructor(parser_T* parser, scope_T* scope, const char* typeName, sourceLocation_T startLocation) {
+	ast_T* constructor = astInit(AST_TYPE_CONSTRUCTOR);
+	constructor->scope = scope;
+	constructor->location = startLocation;
+
+	constructor->typeConstructorName = Memory_alloc_zero(char, String_length(typeName) + 1);
+
+	if (constructor->typeConstructorName == nullptr) {
+		LOG_ERROR("Failed to allocate type constructor name.");
+		astFree(constructor);
+		exit(1);
+	}
+
+	String_copy(constructor->typeConstructorName, typeName);
+
+	// Parse generic type arguments.
+	parserEat(parser, TOKEN_LEFTBRACKET);
+
+	while (true) {
+		if (parser->currentToken->type != TOKEN_ID) {
+			parserReportError(parser, "E1123", "Expected a type name.");
+			astFree(constructor);
+			exit(1);
+		}
+
+		const char* typeArgument = parser->currentToken->value;
+
+		char** newArguments = Memory_realloc(
+			constructor->typeConstructorTypeArguments,
+			sizeof(char*) * (constructor->typeConstructorTypeArgumentsSize + 1)
+		);
+
+		if (newArguments == nullptr) {
+			LOG_ERROR("Failed to allocate generic type arguments.");
+			astFree(constructor);
+			exit(1);
+		}
+
+		constructor->typeConstructorTypeArguments = newArguments;
+
+		char* argumentCopy = Memory_alloc_zero(
+			char,
+			String_length(typeArgument) + 1
+		);
+
+		if (argumentCopy == nullptr) {
+			LOG_ERROR("Failed to allocate generic type argument.");
+			astFree(constructor);
+			exit(1);
+		}
+
+		String_copy(argumentCopy, typeArgument);
+
+		constructor->typeConstructorTypeArguments[
+			constructor->typeConstructorTypeArgumentsSize
+		] = argumentCopy;
+
+		constructor->typeConstructorTypeArgumentsSize++;
+
+		parserEat(parser, TOKEN_ID);
+
+		if (parser->currentToken->type != TOKEN_COMMA) {
+			break;
+		}
+
+		parserEat(parser, TOKEN_COMMA);
+	}
+
+	parserEat(parser, TOKEN_RIGHTBRACKET);
+
+	// Constructor arguments are optional.
+	if (parser->currentToken->type != TOKEN_LEFTPAREN) {
+		parserReportError(parser, "E1124", "Expected '(' after generic type arguments.");
+		astFree(constructor);
+		exit(1);
+	}
+
+	parserEat(parser, TOKEN_LEFTPAREN);
+
+	if (parser->currentToken->type != TOKEN_RIGHTPAREN) {
+		while (true) {
+			ast_T* argument = parserParseBooleanExpression(parser, scope);
+
+			size_t newSize = constructor->typeConstructorArgumentsSize + 1;
+
+			ast_T** newArguments = Memory_realloc(
+				constructor->typeConstructorArguments,
+				sizeof(ast_T*) * newSize
+			);
+
+			if (newArguments == nullptr) {
+				LOG_ERROR("Failed to allocate type constructor arguments.");
+				astFree(argument);
+				astFree(constructor);
+				exit(1);
+			}
+
+			constructor->typeConstructorArguments = newArguments;
+			constructor->typeConstructorArguments[newSize - 1] = argument;
+			constructor->typeConstructorArgumentsSize = newSize;
+
+			if (parser->currentToken->type != TOKEN_COMMA) {
+				break;
+			}
+
+			parserEat(parser, TOKEN_COMMA);
+		}
+	}
+
+	parserEat(parser, TOKEN_RIGHTPAREN);
+
+	return constructor;
 }

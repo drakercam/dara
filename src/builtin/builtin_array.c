@@ -1,9 +1,90 @@
 #include "../include/builtin_registry.h"
 #include "../include/builtin_functions.h"
+#include "../include/native_type.h"
+#include "../include/visitor.h"
+#include "../include/array.h"
 
 #include <stdlib.h>
 #include <stdint.h>
-#include <string.h>
+#include <stdio.h>
+#include <stddef.h>
+
+#include "../ctools/string_handling.h"
+#include "../ctools/memory_handling.h"
+#include "../ctools/error_handling.h"
+
+/*
+ * Returns the underlying array data from a native array value.
+ */
+static array_T* arrayGetData(const value_T* value) {
+	if (!value || value->type != VALUE_NATIVE) {
+		return nullptr;
+	}
+
+	if (!value->nativeValue.type ||
+		strcmp(value->nativeValue.type->name, "array") != 0) {
+		return nullptr;
+	}
+
+	return value->nativeValue.data;
+}
+
+void arrayFree(array_T* array) {
+	IF_NULLPTR_RETURN(array, "Array is null");
+
+	for (size_t i = 0; i < array->size; ++i) {
+		valueFree(array->elements[i]);
+	}
+
+	Memory_free(array->elements);
+	Memory_free(array->elementTypeName);
+	Memory_free(array);
+}
+
+static array_T* arrayCopy(const array_T* source) {
+	IF_NULLPTR_RETURN_RESULT(source, "Source array is nullptr.", nullptr);
+
+	array_T* copy = Memory_new_zero(array_T);
+
+	IF_NULLPTR_RETURN_RESULT(copy, "Failed to allocate array copy.", nullptr);
+
+	copy->size = source->size;
+	copy->capacity = source->capacity;
+	copy->elementType = source->elementType;
+
+	if (source->elementTypeName != nullptr) {
+		size_t nameLength = String_length(source->elementTypeName);
+		copy->elementTypeName = Memory_alloc(char, nameLength + 1);
+
+		if (copy->elementTypeName == nullptr) {
+			Memory_free(copy);
+			return nullptr;
+		}
+
+		Memory_copy_array(copy->elementTypeName, source->elementTypeName, char, nameLength + 1);
+	}
+
+	if (copy->capacity > 0) {
+		copy->elements = Memory_alloc_zero(value_T*, copy->capacity);
+
+		if (copy->elements == nullptr) {
+			Memory_free(copy->elementTypeName);
+			Memory_free(copy);
+			return nullptr;
+		}
+	}
+
+	for (size_t i = 0; i < source->size; ++i) {
+		copy->elements[i] = valueCopy(source->elements[i]);
+
+		if (copy->elements[i] == nullptr) {
+			arrayFree(copy);
+			return nullptr;
+		}
+	}
+
+	return copy;
+}
 
 // HELPERS
 
@@ -11,7 +92,7 @@
  * Checks whether a value is compatible with an array's element type.
  */
 static bool arrayElementMatchesType(const array_T* array, const value_T* value) {
-    if (!array || !value) { return false; }
+    if (array == nullptr || value == nullptr) { return false; }
 
     // "auto" arrays accept any value type.
     if (array->elementType == VALUE_NULL) {
@@ -25,16 +106,16 @@ static bool arrayElementMatchesType(const array_T* array, const value_T* value) 
 	
 	// generic construct arrays accept any construct type
 	if (array->elementType == VALUE_CONSTRUCT) {
-		if (strcmp(array->elementTypeName, "construct") == 0) {
+		if (String_compare(array->elementTypeName, "construct")) {
 			return true;
 		}
 		
 		// named construct arrays can only accept their own type
-		if (value->constructValue.name == (void*)0) {
+		if (value->constructValue.name == nullptr) {
 			return false;
 		}
 		
-		return strcmp(array->elementTypeName, value->constructValue.name) == 0;
+		return String_compare(array->elementTypeName, value->constructValue.name);
 	}
 
     return true;
@@ -44,49 +125,40 @@ static bool arrayElementMatchesType(const array_T* array, const value_T* value) 
  * Creates a new array with the same element type as its source.
  * Capacity is at least one, even for an empty carved range.
  */
-static array_T* arrayCreateLike(
-    const array_T* source,
-    size_t capacity
-) {
-    if (!source) {
-        return (void*)0;
+static array_T* arrayCreateLike(const array_T* source, size_t capacity) {
+    if (source == nullptr) {
+        return nullptr;
     }
 
     if (capacity == 0) {
         capacity = 1;
     }
+	
+	array_T* result = Memory_new_zero(array_T);
 
-    array_T* result = calloc(1, sizeof(array_T));
+    if (result == nullptr) {
+        return nullptr;
+    }
+	
+	result->elements = Memory_alloc_zero(value_T*, capacity);
 
-    if (!result) {
-        return (void*)0;
+    if (result->elements == nullptr) {
+        Memory_free(result);
+        return nullptr;
     }
 
-    result->elements = calloc(capacity, sizeof(value_T*));
+    size_t typeNameLength = String_length(source->elementTypeName);
+	
+	result->elementTypeName = Memory_alloc_zero(char, typeNameLength + 1);
 
-    if (!result->elements) {
-        free(result);
-        return (void*)0;
+    if (result->elementTypeName == nullptr) {
+        Memory_free(result->elements);
+        Memory_free(result);
+        return nullptr;
     }
-
-    size_t typeNameLength = strlen(source->elementTypeName);
-
-    result->elementTypeName = calloc(
-        typeNameLength + 1,
-        sizeof(char)
-    );
-
-    if (!result->elementTypeName) {
-        free(result->elements);
-        free(result);
-        return (void*)0;
-    }
-
-    memcpy(
-        result->elementTypeName,
-        source->elementTypeName,
-        typeNameLength + 1
-    );
+	
+	
+    Memory_copy(result->elementTypeName, source->elementTypeName, typeNameLength + 1);
 
     result->elementType = source->elementType;
     result->capacity = capacity;
@@ -103,11 +175,7 @@ static array_T* arrayCreateLike(
  *
  * The caller must only free the returned value when *owned is true.
  */
-static value_T* arrayGetReadOnlyArgument(
-    visitor_T* visitor,
-    ast_T* node,
-    bool* owned
-) {
+static value_T* arrayGetReadOnlyArgument(visitor_T* visitor, ast_T* node, bool* owned) {
     if (!owned) {
         return (void*)0;
     }
@@ -116,9 +184,7 @@ static value_T* arrayGetReadOnlyArgument(
 
     value_T* value;
 
-    if (node &&
-        (node->type == AST_VARIABLE ||
-         node->type == AST_MEMBER_ACCESS)) {
+    if (node && (node->type == AST_VARIABLE || node->type == AST_MEMBER_ACCESS)) {
         value = visitorGetAssignmentTargetValue(visitor, node);
     }
     else {
@@ -130,7 +196,7 @@ static value_T* arrayGetReadOnlyArgument(
         return (void*)0;
     }
 
-    if (value->type != VALUE_ARRAY || !value->arrayValue) {
+    if (!arrayGetData(value)) {
         visitorReportDiagnostic(
             visitor,
             node,
@@ -227,12 +293,7 @@ static variable_T* arrayGetRootVariable(ast_T* node) {
  */
 static value_T* arrayGetMutableArgument(visitor_T* visitor, ast_T* node) {
     if (!node || (node->type != AST_VARIABLE && node->type != AST_MEMBER_ACCESS)) {
-        visitorReportDiagnostic(
-            visitor,
-            node,
-            "E2043",
-            "Array mutation requires an assignable array variable or field."
-        );
+		visitorReportDiagnostic(visitor, node, "E2043", "Array mutation requires an assignable array variable or field.");
 
         return (void*)0;
     }
@@ -240,12 +301,7 @@ static value_T* arrayGetMutableArgument(visitor_T* visitor, ast_T* node) {
     variable_T* rootVariable = arrayGetRootVariable(node);
 
     if (rootVariable && rootVariable->isReadOnly) {
-        visitorReportDiagnostic(
-            visitor,
-            node,
-            "E2050",
-            "Cannot modify an array through a constant variable."
-        );
+		visitorReportDiagnostic(visitor, node, "E2050","Cannot modify an array through a constant variable.");
 
         return (void*)0;
     }
@@ -256,13 +312,8 @@ static value_T* arrayGetMutableArgument(visitor_T* visitor, ast_T* node) {
         return (void*)0;
     }
 
-    if (value->type != VALUE_ARRAY || !value->arrayValue) {
-        visitorReportDiagnostic(
-            visitor,
-            node,
-            "E2006",
-            "Array operation requires a valid array argument."
-        );
+    if (!arrayGetData(value)) {
+        visitorReportDiagnostic(visitor, node, "E2006", "Array operation requires a valid array argument.");
 
         return (void*)0;
     }
@@ -340,7 +391,7 @@ value_T* builtinFunctionArraySize(visitor_T* visitor, ast_T** args, int argsSize
         return NULL;
     }
 
-    size_t size = argument->arrayValue->size;
+    size_t size = arrayGetData(argument)->size;
     arrayReleaseReadOnlyArgument(argument, argumentOwned);
 
     if (size > (size_t)INT64_MAX) {
@@ -370,7 +421,7 @@ value_T* builtinFunctionArrayCapacity(visitor_T* visitor, ast_T** args, int args
         return NULL;
     }
 
-    size_t capacity = argument->arrayValue->capacity;
+    size_t capacity = arrayGetData(argument)->capacity;
 
     arrayReleaseReadOnlyArgument(argument, argumentOwned);
 
@@ -396,15 +447,15 @@ value_T* builtinFunctionArrayAdd(visitor_T* visitor, ast_T** args, int argsSize)
     value_T* argument = arrayGetMutableArgument(visitor, args[0]);
 
     if (!argument) {
-        return NULL;
+        return nullptr;
     }
 
-    array_T* array = argument->arrayValue;
+    array_T* array = arrayGetData(argument);
 
     value_T* value = visitorVisit(visitor, args[1]);
 
     if (!value) {
-        return NULL;
+        return nullptr;
     }
 
     if (!arrayElementMatchesType(array, value)) {
@@ -416,7 +467,7 @@ value_T* builtinFunctionArrayAdd(visitor_T* visitor, ast_T** args, int argsSize)
         );
 
         valueFree(value);
-        return NULL;
+        return nullptr;
     }
 
     if (array->size >= array->capacity) {
@@ -458,17 +509,13 @@ value_T* builtinFunctionArrayAt(visitor_T* visitor, ast_T** args, int argsSize) 
 
     bool argumentOwned;
 
-    value_T* argument = arrayGetReadOnlyArgument(
-        visitor,
-        args[0],
-        &argumentOwned
-    );
+    value_T* argument = arrayGetReadOnlyArgument(visitor, args[0], &argumentOwned);
 
     if (!argument) {
         return NULL;
     }
 
-    array_T* array = argument->arrayValue;
+    array_T* array = arrayGetData(argument);
 
     size_t index;
 
@@ -522,7 +569,7 @@ value_T* builtinFunctionArrayCarve(visitor_T* visitor, ast_T** args, int argsSiz
         return NULL;
     }
 
-    array_T* array = argument->arrayValue;
+    array_T* array = arrayGetData(argument);
 
     size_t start;
     size_t end;
@@ -585,19 +632,15 @@ value_T* builtinFunctionArrayCarve(visitor_T* visitor, ast_T** args, int argsSiz
         carved->size++;
     }
 
-    value_T* result = valueInit(VALUE_ARRAY);
+	value_T* result = valueInitNative(moduleGetNativeType(moduleRegistryGet(visitor->modules, "std:array"), "array"), carved);
 
-    if (!result) {
-        arrayFree(carved);
-        arrayReleaseReadOnlyArgument(argument, argumentOwned);
-        return NULL;
-    }
-
-    result->arrayValue = carved;
-
-    arrayReleaseReadOnlyArgument(argument, argumentOwned);
-
-    return result;
+	if (!result) {
+		arrayFree(carved);
+		arrayReleaseReadOnlyArgument(argument, argumentOwned);
+		return nullptr;
+	}
+	
+	arrayFree(carved);
 }
 
 value_T* builtinFunctionArrayMend(visitor_T* visitor, ast_T** args, int argsSize) {
@@ -614,7 +657,7 @@ value_T* builtinFunctionArrayMend(visitor_T* visitor, ast_T** args, int argsSize
         return NULL;
     }
 
-    array_T* destination = destinationValue->arrayValue;
+    array_T* destination = arrayGetData(destinationValue);
 
     bool sourceOwned;
 
@@ -628,7 +671,7 @@ value_T* builtinFunctionArrayMend(visitor_T* visitor, ast_T** args, int argsSize
         return NULL;
     }
 
-    array_T* source = sourceValue->arrayValue;
+    array_T* source = arrayGetData(sourceValue);
 
     size_t start;
     size_t end;
@@ -750,7 +793,7 @@ value_T* builtinFunctionArrayErase(visitor_T* visitor, ast_T** args, int argsSiz
         return NULL;
     }
 
-    array_T* array = argument->arrayValue;
+    array_T* array = arrayGetData(argument);
 
     size_t index;
 
@@ -792,7 +835,7 @@ value_T* builtinFunctionArrayGrow(visitor_T* visitor, ast_T** args, int argsSize
         return NULL;
     }
 
-    array_T* array = argument->arrayValue;
+    array_T* array = arrayGetData(argument);
 
     value_T* factorValue = visitorVisit(visitor, args[1]);
 
@@ -830,13 +873,33 @@ value_T* builtinFunctionArrayGrow(visitor_T* visitor, ast_T** args, int argsSize
     return valueInit(VALUE_NULL);
 }
 
-void builtinRegisterArray(scope_T* scope) {
-    scopeRegisterNativeFunction(scope, "std:array.size", builtinFunctionArraySize);
-    scopeRegisterNativeFunction(scope, "std:array.capacity", builtinFunctionArrayCapacity);
-    scopeRegisterNativeFunction(scope, "std:array.add", builtinFunctionArrayAdd);
-    scopeRegisterNativeFunction(scope, "std:array.at", builtinFunctionArrayAt);
-    scopeRegisterNativeFunction(scope, "std:array.carve", builtinFunctionArrayCarve);
-    scopeRegisterNativeFunction(scope, "std:array.mend", builtinFunctionArrayMend);
-    scopeRegisterNativeFunction(scope, "std:array.erase", builtinFunctionArrayErase);
-    scopeRegisterNativeFunction(scope, "std:array.grow", builtinFunctionArrayGrow);
+static void* arrayNativeCopy(const void* data) {
+	return arrayCopy(data);
+}
+
+static void arrayNativeDestroy(void* data) {
+	arrayFree(data);
+}
+
+void builtinRegisterArray(module_T* module) {
+	IF_NULLPTR_RETURN(module, "Cannot register array functions into a nullptr module");
+
+	nativeType_T* arrayType = moduleRegisterNativeType(module, "array", sizeof(array_T));
+
+	if (arrayType == nullptr) {
+		return;
+	}
+
+	arrayType->copy = arrayNativeCopy;
+	arrayType->destroy = arrayNativeDestroy;
+	arrayType->construct = visitorConstructNativeArray;
+	
+    scopeRegisterNativeFunction(module->scope, "size", builtinFunctionArraySize);
+    scopeRegisterNativeFunction(module->scope, "capacity", builtinFunctionArrayCapacity);
+    scopeRegisterNativeFunction(module->scope, "add", builtinFunctionArrayAdd);
+    scopeRegisterNativeFunction(module->scope, "at", builtinFunctionArrayAt);
+    scopeRegisterNativeFunction(module->scope, "carve", builtinFunctionArrayCarve);
+    scopeRegisterNativeFunction(module->scope, "mend", builtinFunctionArrayMend);
+    scopeRegisterNativeFunction(module->scope, "erase", builtinFunctionArrayErase);
+    scopeRegisterNativeFunction(module->scope, "grow", builtinFunctionArrayGrow);
 }

@@ -2,8 +2,11 @@
 
 #include <stdlib.h>
 #include <stdio.h>
-#include <string.h>
-#include <stdbool.h>
+#include <stddef.h>
+
+#include "../ctools/string_handling.h"
+#include "../ctools/memory_handling.h"
+#include "../ctools/error_handling.h"
 
 /*
  * Parses a function definition, including its parameters, return
@@ -26,25 +29,24 @@ ast_T* parserParseFunctionDefinition(parser_T* parser, scope_T* scope) {
 	parserEat(parser, TOKEN_ID);	// func keyword
 	
 	char* functionName = parser->currentToken->value;
-	ast->functionDefinitionName = calloc(strlen(functionName) + 1, sizeof(char));
-	strcpy(ast->functionDefinitionName, functionName);
+	ast->functionDefinitionName = Memory_alloc_zero(char, String_length(functionName) + 1);
+	String_copy(ast->functionDefinitionName, functionName);
 	
 	parserEat(parser, TOKEN_ID);	// func name
 	
 	parserEat(parser, TOKEN_LEFTPAREN);
 
-
     // Parse function parameters.
     if (parser->currentToken->type != TOKEN_RIGHTPAREN) {
-        while (1) {
+        while(true) {
 
-            char* parameterType = (void*)0;
-            char* parameterName = (void*)0;
+            char* parameterType = nullptr;
+            char* parameterName = nullptr;
             bool isReference = false;
             bool isConstant = false;
             
             // An optional const qualifier precedes the parameter type.
-			if (strcmp(parser->currentToken->value, "const") == 0) {
+			if (String_compare(parser->currentToken->value, "const")) {
 				isConstant = true;
 				parserEat(parser, TOKEN_ID);
 			}
@@ -52,28 +54,20 @@ ast_T* parserParseFunctionDefinition(parser_T* parser, scope_T* scope) {
 			if (parser->currentToken->type != TOKEN_ID) {
 				parserReportError(parser, "E1114", "Expected a parameter type.");
 				astFree(ast);
-				exit(EXIT_FAILURE);
+				exit(1);
 			}
 
             char* firstName = parser->currentToken->value;
 
             // Built-in and generic parameter types.
-            if (
-                strcmp(firstName, "int") == 0 ||
-                strcmp(firstName, "float") == 0 ||
-                strcmp(firstName, "string") == 0 ||
-                strcmp(firstName, "auto") == 0 ||
-                strcmp(firstName, "bool") == 0 ||
-                strcmp(firstName, "var") == 0
-            ) {
-                const char* typeName =
-                    strcmp(firstName, "var") == 0 ? "auto" : firstName;
+            if (String_compare(firstName, "int")  || String_compare(firstName, "float") || String_compare(firstName, "string") ||
+				String_compare(firstName, "auto") || String_compare(firstName, "bool")  || String_compare(firstName, "var")) {
+					
+                const char* typeName = String_compare(firstName, "var") ? "auto" : firstName;
+				
+				parameterType = Memory_alloc_zero(char, String_length(typeName) + 1);
 
-                parameterType = calloc(strlen(typeName) + 1, sizeof(char));
-
-                if (parameterType != (void*)0) {
-                    strcpy(parameterType, typeName);
-                }
+                if (parameterType != nullptr) { String_copy(parameterType, typeName); }
 
                 parserEat(parser, TOKEN_ID);
             }
@@ -83,9 +77,9 @@ ast_T* parserParseFunctionDefinition(parser_T* parser, scope_T* scope) {
             }
 
             if (parameterType == (void*)0) {
-                printf("Failed to allocate function parameter type\n");
+                LOG_ERROR("Failed to allocate function parameter type");
                 astFree(ast);
-                exit(EXIT_FAILURE);
+                exit(1);
             }
 
             // An ampersand marks an explicit reference parameter.
@@ -98,44 +92,38 @@ ast_T* parserParseFunctionDefinition(parser_T* parser, scope_T* scope) {
             if (parser->currentToken->type != TOKEN_ID) {
                 parserReportError(parser, "E1115", "Expected a parameter name after the type.");
 				astFree(ast);
-				exit(EXIT_FAILURE);
+				exit(1);
             }
+			
+			parameterName = Memory_alloc_zero(char, String_length(parser->currentToken->value) + 1);
 
-            parameterName = calloc(
-                strlen(parser->currentToken->value) + 1,
-                sizeof(char)
-            );
-
-            if (parameterName == (void*)0) {
-                printf("Failed to allocate function parameter name\n");
-                free(parameterType);
+            if (parameterName == nullptr) {
+                LOG_ERROR("Failed to allocate function parameter name");
+                Memory_free(parameterType);
                 astFree(ast);
-                exit(EXIT_FAILURE);
+                exit(1);
             }
 
-            strcpy(parameterName, parser->currentToken->value);
+            String_copy(parameterName, parser->currentToken->value);
             parserEat(parser, TOKEN_ID);
 
             ast_T* parameter = astInit(AST_VARIABLE_DEFINITION);
             parameter->variableDefinitionType = parameterType;
             parameter->variableDefinitionVariableName = parameterName;
-            parameter->variableDefinitionValue = (void*)0;
+            parameter->variableDefinitionValue = nullptr;
             parameter->variableDefinitionIsReference = isReference;
             parameter->variableDefinitionIsConstant = isConstant;
             parameter->scope = scope;
 
             size_t newSize = ast->functionDefinitionArgsSize + 1;
+			
+			ast_T** newArgs = Memory_realloc(ast->functionDefinitionArgs, newSize);
 
-            ast_T** newArgs = realloc(
-                ast->functionDefinitionArgs,
-                newSize * sizeof(ast_T*)
-            );
-
-            if (newArgs == (void*)0) {
-                printf("Failed to allocate function parameters\n");
+            if (newArgs == nullptr) {
+                LOG_ERROR("Failed to allocate function parameters");
                 astFree(parameter);
                 astFree(ast);
-                exit(EXIT_FAILURE);
+                exit(1);
             }
 
             ast->functionDefinitionArgs = newArgs;
@@ -165,25 +153,20 @@ ast_T* parserParseFunctionDefinition(parser_T* parser, scope_T* scope) {
 	const char* typeName = parser->currentToken->value;
 	
 	
-	bool isBuiltinType = strcmp(typeName, "int") == 0 ||
-						 strcmp(typeName, "float") == 0 ||
-						 strcmp(typeName, "string") == 0 ||
-						 strcmp(typeName, "bool") == 0 ||
-						 strcmp(typeName, "noval") == 0 ||
-						 strcmp(typeName, "construct") == 0 ||
-						 strcmp(typeName, "color") == 0 ||
-						 strcmp(typeName, "auto") == 0;
+	bool isBuiltinType = String_compare(typeName, "int") || String_compare(typeName, "float") || String_compare(typeName, "string") || 
+						 String_compare(typeName, "bool") || String_compare(typeName, "noval") || String_compare(typeName, "construct") || 
+						 String_compare(typeName, "auto");
 						 
 	if (isBuiltinType) {
-		returnType = calloc(strlen(typeName) + 1, sizeof(char));
+		returnType = Memory_alloc_zero(char, String_length(typeName) + 1);
 		
-		if (!returnType) {
-			printf("Failed to allocate function return type\n");
+		if (returnType == nullptr) {
+			LOG_ERROR("Failed to allocate function return type");
 			astFree(ast);
-			exit(EXIT_FAILURE);
+			exit(1);
 		}
 		
-		strcpy(returnType, typeName);
+		String_copy(returnType, typeName);
 		parserEat(parser, TOKEN_ID);
 	}
 	else {
@@ -191,33 +174,28 @@ ast_T* parserParseFunctionDefinition(parser_T* parser, scope_T* scope) {
 		returnType = parserParseQualifiedConstructName(parser, scope);
 	}
 	
-	if (!returnType) {
+	if (returnType == nullptr) {
 		astFree(ast);
 		exit(1);
 	}
 	
 	bool isConstructReturnType = scopeGetQualifiedConstructDefinition(scope, returnType) != (void*)0;
 	
-	if (!isBuiltinType && !isConstructReturnType) {
+	if (isBuiltinType == false && isConstructReturnType == false) {
 		char message[256];
 
-		snprintf(
-			message,
-			sizeof(message),
-			"Unknown function return type '%s'.",
-			returnType
-		);
+		snprintf(message, sizeof(message), "Unknown function return type '%s'.", returnType);
 
 		parserReportError(parser, "E1117", message);
-		free(returnType);
+		Memory_free(returnType);
 		astFree(ast);
-		exit(EXIT_FAILURE);
+		exit(1);
 	}
 	
 	ast->functionDefinitionReturnType = returnType;
 	
 	parserEat(parser, TOKEN_LEFTBRACE);
-	ast->functionDefinitionBody = parserParseStatements(parser, scope); // the function body is a compound
+	ast->functionDefinitionBody = parserParseBodyStatement(parser, scope); // the function body is a compound
 	parserEat(parser, TOKEN_RIGHTBRACE);
 	
 	ast->scope = scope;
@@ -244,9 +222,8 @@ ast_T* parserParseReturnStatement(parser_T* parser, scope_T* scope) {
 	
 	returnStatement->scope = scope;
 	
-	if (parser->currentToken->type != TOKEN_SEMI &&
-		parser->currentToken->type != TOKEN_RIGHTBRACE) {
-		returnStatement->returnValue = parserParseComparison(parser, scope);
+	if (parser->currentToken->type != TOKEN_SEMI && parser->currentToken->type != TOKEN_RIGHTBRACE) {
+		returnStatement->returnValue = parserParseBooleanExpression(parser, scope);
 	}
 	
 	return returnStatement;

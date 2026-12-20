@@ -5,29 +5,33 @@
 #include "../include/builtin_functions.h"
 #include "../include/diagnostic.h"
 #include "../include/profiler.h"
+#include "../include/module.h"
+
+#include "../ctools/memory_handling.h"
+#include "../ctools/error_handling.h"
+#include "../ctools/string_handling.h"
 
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
-#include <stdbool.h>
+#include <stddef.h>
 
 visitor_T* visitorInit() {
-	visitor_T* visitor = calloc(1, sizeof(visitor_T));
+	visitor_T* visitor = Memory_new_zero(visitor_T);
 	return visitor;
 }
 
 void visitorFree(visitor_T* visitor) {
-	if (visitor == (void*)0) {
+	if (visitor == nullptr) {
 		return;
 	}
 	
-	free(visitor);
+	Memory_free(visitor);
 }
 
 value_T* visitorVisit(visitor_T* visitor, ast_T* node) {
 	
 	if (!node) {
-		return (void*)0;
+		return nullptr;
 	}
 	
 	 PROFILE_AST_VISIT(node->type);
@@ -51,8 +55,22 @@ value_T* visitorVisit(visitor_T* visitor, ast_T* node) {
 			break;
 			
 		case AST_CONSTRUCT_INSTANTIATION:
-			return visitorVisitConstructInstantiation(visitor, node);
+			return visitorVisitDaraConstruct(visitor, node);
 			break;
+			
+		case AST_TYPE_CONSTRUCTOR: {
+			nativeType_T* nativeType = moduleRegistryGetNativeType(visitor->modules, node->typeConstructorName);
+
+			if (nativeType != nullptr) {
+				if (nativeType->construct != nullptr) {
+					return nativeType->construct(visitor, node);
+				}
+
+				return valueInitNative(nativeType, nullptr);
+			}
+
+			return visitorVisitDaraConstruct(visitor, node);
+		}
 		
 		case AST_VARIABLE:
 			return visitorVisitVariable(visitor, node);
@@ -60,10 +78,6 @@ value_T* visitorVisit(visitor_T* visitor, ast_T* node) {
 			
 		case AST_FUNCTION_CALL:
 			return visitorVisitFunctionCall(visitor, node);
-			break;
-			
-		case AST_ARRAY_CONSTRUCTOR:
-			return visitorVisitArrayConstructor(visitor, node);
 			break;
 			
 		case AST_METHOD_CALL:
@@ -116,22 +130,20 @@ value_T* visitorVisit(visitor_T* visitor, ast_T* node) {
 		case AST_MEMBER_ACCESS: {
 			value_T* object = visitorVisit(visitor, node->memberAccessObject);
 
-			if (!object) {
-				return (void*)0;
-			}
+			IF_NULLPTR_RETURN_RESULT(object, "Object is nullptr.", nullptr);
 
 			if (object->type != VALUE_CONSTRUCT) {
 				visitorReportDiagnostic(visitor, node, "E2009", "Cannot access a field on a value that is not a construct.");
 				valueFree(object);
-				return (void*)0;
+				return nullptr;
 			}
 
 			value_T* field = valueConstructGetField(object, node->memberAccessField);
 
-			if (!field) {
+			if (field == nullptr) {
 				visitorReportDiagnostic(visitor, node, "E2010", "Construct does not contain the requested field.");
 				valueFree(object);
-				return (void*)0;
+				return nullptr;
 			}
 
 			value_T* result = valueCopy(field);
@@ -142,16 +154,16 @@ value_T* visitorVisit(visitor_T* visitor, ast_T* node) {
 		}
 		
 		case AST_NOOP:
-			return (void*)0;
+			return nullptr;
 			
 		default:
 			visitorReportDiagnostic(visitor, node, "E2011", "Unsupported or unknown AST node type.");
-			return (void*)0;
+			return nullptr;
 			
 	}
 	
 	visitorReportDiagnostic(visitor, node, "E2011", "Unsupported or unknown AST node type.");
-	return (void*)0;
+	return nullptr;
 }
 
 bool visitorArgumentMatchesType(ast_T* parameter, value_T* argument) {
@@ -161,60 +173,49 @@ bool visitorArgumentMatchesType(ast_T* parameter, value_T* argument) {
 	
     char* type = parameter->variableDefinitionType;
 
-    if (strcmp(type, "auto") == 0) {
+    if (String_compare(type, "auto")) {
         return true;
     }
 
-    if (strcmp(type, "int") == 0) {
+    if (String_compare(type, "int")) {
         return argument->type == VALUE_INT;
     }
 
-    if (strcmp(type, "float") == 0) {
+    if (String_compare(type, "float")) {
         return argument->type == VALUE_FLOAT;
     }
 
-    if (strcmp(type, "string") == 0) {
+    if (String_compare(type, "string")) {
         return argument->type == VALUE_STRING;
     }
     
-    if (strcmp(type, "array") == 0) {
-		return argument->type == VALUE_ARRAY;
+    if (argument->type == VALUE_NATIVE && argument->nativeValue.type != nullptr) {
+		return String_compare(type, argument->nativeValue.type->name);
 	}
 	
-	if (strcmp(type, "bool") == 0) {
+	if (String_compare(type, "bool")) {
 		return argument->type == VALUE_BOOLEAN;
 	}
 
     // A non-builtin type should match a construct's name.
     if (argument->type == VALUE_CONSTRUCT) {
-        return strcmp(
-            type,
-            argument->constructValue.name
-        ) == 0;
+        return String_compare(type, argument->constructValue.name);
     }
 
     return false;
 }
 
-void visitorReportDiagnostic(visitor_T* visitor, ast_T* node, const char* code, const char* message) {
-    sourceLocation_T location = {0};
+void visitorReportDiagnostic(visitor_T* visitor, const ast_T* node, const char* code, const char* message) {
+	sourceLocation_T location = {0};
 
-    if (node) {
-        location = node->location;
-    }
+	if (node) {
+		location = node->location;
+	}
 
-    diagnostic_T* diagnostic = diagnosticInit(
-        DIAGNOSTIC_RUNTIME,
-        code,
-        message,
-        location
-    );
+	diagnostic_T* diagnostic = diagnosticInit(DIAGNOSTIC_RUNTIME, code, message, location);
+	
+	IF_NULLPTR_EXIT(diagnostic, "Failed to allocate diagnostic.", 1);
 
-    if (diagnostic == (void*)0) {
-        fprintf(stderr, "Failed to allocate diagnostic.\n");
-        exit(1);
-    }
-
-    diagnosticPrint(diagnostic, visitor->fileName);
-    diagnosticFree(diagnostic);
+	diagnosticPrint(diagnostic, visitor->fileName);
+	diagnosticFree(diagnostic);
 }

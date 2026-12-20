@@ -131,16 +131,16 @@ value_T* builtinFunctionStringTrim(visitor_T* visitor, ast_T** args, int argsSiz
 	
 }
 
-void builtinRegisterString(scope_T* scope) {
-	scopeRegisterNativeFunction(scope, "std:string.length", builtinFunctionStringLength);
-	scopeRegisterNativeFunction(scope, "std:string.concat", builtinFunctionStringConcat);
-	scopeRegisterNativeFunction(scope, "std:string.equals", builtinFunctionStringEquals);
-	scopeRegisterNativeFunction(scope, "std:string.substring", builtinFunctionStringSubstring);
-	scopeRegisterNativeFunction(scope, "std:string.char_at", builtinFunctionStringCharAt);
-	scopeRegisterNativeFunction(scope, "std:string.contains", builtinFunctionStringContains);
-	scopeRegisterNativeFunction(scope, "std:string.starts_with", builtinFunctionStringStartsWith);
-	scopeRegisterNativeFunction(scope, "std:string.ends_with", builtinFunctionStringEndsWith);
-	scopeRegisterNativeFunction(scope, "std:string.index_of", builtinFunctionStringFirstOccurence);
-	scopeRegisterNativeFunction(scope, "std:string.replace", builtinFunctionStringReplaceOccurences);
-	scopeRegisterNativeFunction(scope, "std:string.trim", builtinFunctionStringTrim);
+void builtinRegisterString(module_T* module) {
+	scopeRegisterNativeFunction(module->scope, "length", builtinFunctionStringLength);
+	scopeRegisterNativeFunction(module->scope, "concat", builtinFunctionStringConcat);
+	scopeRegisterNativeFunction(module->scope, "equals", builtinFunctionStringEquals);
+	scopeRegisterNativeFunction(module->scope, "substring", builtinFunctionStringSubstring);
+	scopeRegisterNativeFunction(module->scope, "char_at", builtinFunctionStringCharAt);
+	scopeRegisterNativeFunction(module->scope, "contains", builtinFunctionStringContains);
+	scopeRegisterNativeFunction(module->scope, "starts_with", builtinFunctionStringStartsWith);
+	scopeRegisterNativeFunction(module->scope, "ends_with", builtinFunctionStringEndsWith);
+	scopeRegisterNativeFunction(module->scope, "index_of", builtinFunctionStringFirstOccurence);
+	scopeRegisterNativeFunction(module->scope, "replace", builtinFunctionStringReplaceOccurences);
+	scopeRegisterNativeFunction(module->scope, "trim", builtinFunctionStringTrim);
 }

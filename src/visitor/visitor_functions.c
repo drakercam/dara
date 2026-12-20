@@ -3,6 +3,8 @@
 #include "../include/value.h"
 #include "../include/builtin_functions.h"
 #include "../include/profiler.h"
+#include "../include/module.h"
+#include "../include/native_type.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -346,7 +348,7 @@ static bool visitorBindArguments(visitor_T* visitor, ast_T* callNode, ast_T** pa
  */
 value_T* visitorVisitFunctionCall(visitor_T* visitor, ast_T* node) {
 	
-	callable_T* callable = scopeGetCallable(node->scope, node->functionCallName);
+	callable_T* callable = moduleRegistryGetCallable(visitor->modules, node->scope, node->functionCallName);
 	
 	if (!callable) {
 		char message[256];
@@ -456,14 +458,11 @@ value_T* visitorVisitFunctionCall(visitor_T* visitor, ast_T* node) {
 	else if (strcmp(returnType, "bool") == 0) {
 		validReturn = result->type == VALUE_BOOLEAN;
 	}
-	else if (strcmp(returnType, "array") == 0) {
-		validReturn = result->type == VALUE_ARRAY;
+	else if (result->type == VALUE_NATIVE) {
+		validReturn = result->nativeValue.type != nullptr && strcmp(result->nativeValue.type->name, returnType) == 0;
 	}
 	else if (strcmp(returnType, "construct") == 0) {
 		validReturn = didReturn && result->type == VALUE_CONSTRUCT;
-	}
-	else if (strcmp(returnType, "color") == 0) {
-		validReturn = didReturn && result->type == VALUE_COLOR;
 	}
 	else {
 		validReturn = result->type == VALUE_CONSTRUCT &&
@@ -516,7 +515,7 @@ value_T* visitorVisitMethodCall(visitor_T* visitor, ast_T* node) {
 	}
 	
     // 1. Find the construct definition.
-    ast_T* construct = scopeGetQualifiedConstructDefinition(node->scope, node->methodCallConstructName);
+    ast_T* construct = moduleRegistryGetConstructDefinition(visitor->modules, node->scope, node->methodCallConstructName);
 
     if (!construct) {
         char message[256];
@@ -639,14 +638,11 @@ value_T* visitorVisitMethodCall(visitor_T* visitor, ast_T* node) {
 	else if (strcmp(returnType, "bool") == 0) {
 		validReturn = didReturn && result->type == VALUE_BOOLEAN;
 	}
-	else if (strcmp(returnType, "array") == 0) {
-		validReturn = didReturn && result->type == VALUE_ARRAY;
+	else if (result->type == VALUE_NATIVE) {
+		validReturn = didReturn && result->nativeValue.type != nullptr && strcmp(result->nativeValue.type->name, returnType) == 0;
 	}
 	else if (strcmp(returnType, "construct") == 0) {
 		validReturn = didReturn && result->type == VALUE_CONSTRUCT;
-	}
-	else if (strcmp(returnType, "color") == 0) {
-		validReturn = didReturn && result->type == VALUE_COLOR;
 	}
 	else {
 		validReturn = result->type == VALUE_CONSTRUCT &&

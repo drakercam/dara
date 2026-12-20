@@ -2,8 +2,11 @@
 
 #include <stdlib.h>
 #include <stdio.h>
-#include <string.h>
-#include <stdbool.h>
+#include <stddef.h>
+
+#include "../ctools/string_handling.h"
+#include "../ctools/memory_handling.h"
+#include "../ctools/error_handling.h"
 
 /*
  * Parses an assignment, including its target and assigned expression.
@@ -25,31 +28,28 @@ ast_T* parserParseAssignment(parser_T* parser, scope_T* scope) {
 	parserSetNodeLocation(ast, parser->currentToken);
 
     // Parse the complete left-hand side.
-    ast->assignmentTarget = parserParseFactor(parser, scope);
+    ast->assignmentTarget = parserParsePrimaryExpression(parser, scope);
 
-    // Only variables and member accesses can be assignment targets.
-    if (ast->assignmentTarget->type != AST_VARIABLE &&
-        ast->assignmentTarget->type != AST_MEMBER_ACCESS) {
-        parserReportError(parser, "E1103", "Invalid Assignment Target.");
-        astFree(ast);
-        exit(EXIT_FAILURE);
-    }
+	// Only variables and member accesses can be assignment targets.
+	if (ast->assignmentTarget->type != AST_VARIABLE && ast->assignmentTarget->type != AST_MEMBER_ACCESS) {
+		parserReportError(parser, "E1103", "Invalid Assignment Target.");
+		astFree(ast);
+		exit(1);
+	}
 
     // Record the assignment operator.
     ast->assignmentOperator = parser->currentToken->type;
 
-    if (ast->assignmentOperator != TOKEN_EQUALS &&
-        ast->assignmentOperator != TOKEN_PLUS_EQUAL &&
-        ast->assignmentOperator != TOKEN_MINUS_EQUAL) {
-        parserReportError(parser, "E1104", "Expected an Assignment Operator.");
-        astFree(ast);
-        exit(EXIT_FAILURE);
-    }
+	if (ast->assignmentOperator != TOKEN_EQUALS && ast->assignmentOperator != TOKEN_PLUS_EQUAL && ast->assignmentOperator != TOKEN_MINUS_EQUAL) {
+		parserReportError(parser, "E1104", "Expected an Assignment Operator.");
+		astFree(ast);
+		exit(1);
+	}
 
     parserEat(parser, ast->assignmentOperator);
 
     // Parse the right-hand expression.
-    ast->assignmentValue = parserParseComparison(parser, scope);
+    ast->assignmentValue = parserParseBooleanExpression(parser, scope);
 
     return ast;
 }
@@ -78,8 +78,8 @@ ast_T* parserParseAssignment(parser_T* parser, scope_T* scope) {
 		
 	ast_T* astVariable = astInit(AST_VARIABLE);
 	astVariable->location = location;
-	astVariable->variableName = calloc(strlen(tokenValue) + 1, sizeof(char));
-	strcpy(astVariable->variableName, tokenValue);
+	astVariable->variableName = Memory_alloc_zero(char, String_length(tokenValue) + 1);
+	String_copy(astVariable->variableName, tokenValue);
 	
 	astVariable->scope = scope;
 	
@@ -97,6 +97,8 @@ ast_T* parserParseAssignment(parser_T* parser, scope_T* scope) {
  * Returns:
  *   The AST node representing the variable definition.
  */
+ 
+ 
 
 ast_T* parserParseVariableDefinition(parser_T* parser, scope_T* scope) {
 	char* variableDefinitionType = (void*)0;
@@ -108,41 +110,33 @@ ast_T* parserParseVariableDefinition(parser_T* parser, scope_T* scope) {
 		parserEat(parser, TOKEN_ID);
 	}
 
-	if (
-		strcmp(parser->currentToken->value, "var") == 0 ||
-		strcmp(parser->currentToken->value, "auto") == 0 ||
-		strcmp(parser->currentToken->value, "int") == 0 ||
-		strcmp(parser->currentToken->value, "float") == 0 ||
-		strcmp(parser->currentToken->value, "string") == 0 ||
-		strcmp(parser->currentToken->value, "color") == 0 ||
-		strcmp(parser->currentToken->value, "bool") == 0
-	) {
+	if (String_compare(parser->currentToken->value, "var") || String_compare(parser->currentToken->value, "auto") || 
+		String_compare(parser->currentToken->value, "int") || String_compare(parser->currentToken->value, "float") || 
+		String_compare(parser->currentToken->value, "string") || String_compare(parser->currentToken->value, "bool")) {
+		
 		const char* typeName = parser->currentToken->value;
+		
+		variableDefinitionType = Memory_alloc_zero(char, String_length(typeName) + 1);
 
-		variableDefinitionType = calloc(
-			strlen(typeName) + 1,
-			sizeof(char)
-		);
-
-		if (!variableDefinitionType) {
-			printf("Failed to allocate variable type\n");
-			exit(EXIT_FAILURE);
+		if (variableDefinitionType == nullptr) {
+			LOG_ERROR("Failed to allocate variable type");
+			exit(1);
 		}
-
-		if (strcmp(typeName, "var") == 0) {
-			strcpy(variableDefinitionType, "auto");
+		
+		// var and auto are interchangeable
+		if (String_compare(typeName, "var")) {
+			String_copy(variableDefinitionType, "auto");
 		} else {
 			strcpy(variableDefinitionType, typeName);
 		}
 
 		parserEat(parser, TOKEN_ID);
-	} else {
-		variableDefinitionType =
-			parserParseQualifiedConstructName(parser, scope);
-	}
+		
+	} else { variableDefinitionType = parserParseQualifiedConstructName(parser, scope); }
+	
 	char* variableName = parser->currentToken->value;
-	char* variableDefinitionVariableName = calloc(strlen(parser->currentToken->value) + 1, sizeof(char));
-	strcpy(variableDefinitionVariableName, variableName);
+	char* variableDefinitionVariableName = Memory_alloc_zero(char, String_length(parser->currentToken->value) + 1);
+	String_copy(variableDefinitionVariableName, variableName);
 	
 	sourceLocation_T startLocation = parser->currentToken->location;
 	parserEat(parser, TOKEN_ID); // var name
@@ -150,7 +144,7 @@ ast_T* parserParseVariableDefinition(parser_T* parser, scope_T* scope) {
 	ast_T* variableDefinition = astInit(AST_VARIABLE_DEFINITION);
 	variableDefinition->variableDefinitionType = variableDefinitionType;
 	variableDefinition->variableDefinitionVariableName = variableDefinitionVariableName;
-	variableDefinition->variableDefinitionValue = (void*)0;
+	variableDefinition->variableDefinitionValue = nullptr;
 	variableDefinition->variableDefinitionIsConstant = isConstant;
 	variableDefinition->scope = scope;
 	variableDefinition->location = startLocation;
@@ -158,7 +152,7 @@ ast_T* parserParseVariableDefinition(parser_T* parser, scope_T* scope) {
 	if (parser->currentToken->type == TOKEN_EQUALS) {
 		parserEat(parser, TOKEN_EQUALS);
 		
-		variableDefinition->variableDefinitionValue = parserParseComparison(parser, scope);
+		variableDefinition->variableDefinitionValue = parserParseBooleanExpression(parser, scope);
 	}
 	
 	return variableDefinition;	

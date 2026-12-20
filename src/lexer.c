@@ -1,9 +1,12 @@
 #include "include/lexer.h"
 #include <stdlib.h>
-#include <string.h>
 #include <ctype.h>
 #include <stdio.h>
-#include <stdbool.h>
+#include <stddef.h>
+
+#include "ctools/memory_handling.h"
+#include "ctools/error_handling.h"
+#include "ctools/string_handling.h"
 
 #define NEW_LINE 10
 
@@ -24,27 +27,18 @@ static void lexerReportDiagnostic(lexer_T* lexer, const char* code, const char* 
 	location.column = column;
 	location.length = length;
 
-	diagnostic_T* diagnostic = diagnosticInit(
-		DIAGNOSTIC_LEXER,
-		(char*)code,
-		(char*)message,
-		location
-	);
-
-	if (diagnostic == (void*)0) {
-		return;
-	}
+	diagnostic_T* diagnostic = diagnosticInit(DIAGNOSTIC_LEXER, (char*)code, (char*)message, location);
+	
+	IF_NULLPTR_RETURN(diagnostic, "Failed to initialize lexer diagnostic");
 
 	diagnosticPrint(diagnostic, lexer->fileName);
 	diagnosticFree(diagnostic);
 }
 
 lexer_T* lexerInit(char* contents, const char* fileName) {
-	lexer_T* lexer = calloc(1, sizeof(struct LEXER_STRUCT));
+	lexer_T* lexer = Memory_new_zero(lexer_T);
 	
-	if (!lexer) {
-		return (void*)0;
-	}
+	IF_NULLPTR_RETURN_RESULT(lexer, "Failed to initialize lexer.", nullptr);
 	
 	lexer->contents = contents;
 	lexer->fileName = fileName;
@@ -58,21 +52,19 @@ lexer_T* lexerInit(char* contents, const char* fileName) {
 }
 
 void lexerFree(lexer_T* lexer) {
-	if (lexer == (void*)0) {
+	if (lexer == nullptr) {
 		return;
 	}
-	
-	free(lexer->contents);
-	free(lexer);
+		
+	Memory_free(lexer->contents);
+	Memory_free(lexer);
 }
 
-void lexerAdvance(lexer_T* lexer) {
-    if (lexer->c == '\0' ||
-        lexer->index >= strlen(lexer->contents)) {
-        return;
-    }
+void lexerAdvance(lexer_T* lexer) {    
+    IF_ERROR_RETURN(Char_is_char(lexer->c, '\0'), "Current character is a null terminator.");
+    IF_ERROR_RETURN(lexer->index >= String_length(lexer->contents), "Current index is greater than the length of the file contents.");
 
-    if (lexer->c == '\n') {
+    if (Char_is_char(lexer->c, '\n')) {
         lexer->line++;
         lexer->column = 1;
     }
@@ -85,40 +77,48 @@ void lexerAdvance(lexer_T* lexer) {
 }
 
 void lexerSkipWhitespace(lexer_T* lexer) {
-	while (isspace((unsigned char)lexer->c)) {	// skip new lines too
+	while (Char_is_space(lexer->c)) {	// skip new lines too
 		lexerAdvance(lexer);
 	}
 }
 
 void lexerSkipComment(lexer_T* lexer) {
-	while (lexer->c != '\n' && lexer->c != '\0') {
+	while (!Char_is_char(lexer->c, '\n') && !Char_is_char(lexer->c, '\0')) {
 		lexerAdvance(lexer);
 	}
 }
 
+static char* lexerBuildValue(const char c1, const char c2) {
+	char* value = Memory_alloc_zero(char, 3);
+	IF_NULLPTR_RETURN_RESULT(value, "Failed to allocate lexer value.", nullptr);
+	
+	value[0] = c1;
+	value[1] = c2;
+	
+	return value;
+}
+
 token_T* lexerGetNextToken(lexer_T* lexer) {
-	while (lexer->c != '\0' && lexer->index < strlen(lexer->contents)) {
-		if (isspace((unsigned char)lexer->c)) {
+	while (!Char_is_char(lexer->c, '\0') && lexer->index < String_length(lexer->contents)) {
+		if (Char_is_space(lexer->c)) {
 			lexerSkipWhitespace(lexer);
 			continue;
 		}
 		
-		if (isdigit((unsigned char)lexer->c))
+		if (Char_is_digit(lexer->c))
 			return lexerCollectNumber(lexer);
 
-		if (isalpha((unsigned char)lexer->c) || lexer->c == '_')
+		if (Char_is_alpha(lexer->c) || Char_is_char(lexer->c, '_'))
 			return lexerCollectID(lexer);
 		
-		if (lexer->c == '"') {
+		if (Char_is_char(lexer->c, '"')) {
 			return lexerCollectString(lexer);
 		}
 		
 		switch (lexer->c) {
 			case '=':
-				if (lexer->contents[lexer->index + 1] == '=') {
-					char* value = calloc(3, sizeof(char));
-					value[0] = '=';
-					value[1] = '=';
+				if (Char_is_char(lexer->contents[lexer->index + 1], '=')) {
+					char* value = lexerBuildValue('=', '=');
 					
 					return lexerAdvanceWithToken(lexer, tokenInit(TOKEN_EQUAL_EQUAL, value));
 				}
@@ -132,6 +132,12 @@ token_T* lexerGetNextToken(lexer_T* lexer) {
 				break;
 			case ')':
 				return lexerAdvanceWithToken(lexer, tokenInit(TOKEN_RIGHTPAREN, lexerGetCurrCharAsStr(lexer)));
+				break;
+			case '[':
+				return lexerAdvanceWithToken(lexer, tokenInit(TOKEN_LEFTBRACKET, lexerGetCurrCharAsStr(lexer)));
+				break;
+			case ']':
+				return lexerAdvanceWithToken(lexer, tokenInit(TOKEN_RIGHTBRACKET, lexerGetCurrCharAsStr(lexer)));
 				break;
 			case '{':
 				return lexerAdvanceWithToken(lexer, tokenInit(TOKEN_LEFTBRACE, lexerGetCurrCharAsStr(lexer)));
@@ -148,30 +154,25 @@ token_T* lexerGetNextToken(lexer_T* lexer) {
 			case '%':
 				return lexerAdvanceWithToken(lexer, tokenInit(TOKEN_MODULUS, lexerGetCurrCharAsStr(lexer)));
 				break;
-			
-				
+			case '@':
+				return lexerAdvanceWithToken(lexer, tokenInit(TOKEN_AT, lexerGetCurrCharAsStr(lexer)));
+				break;		
 			case '+':
-				if (lexer->contents[lexer->index + 1] == '=') {	// += operator
-					char* value = calloc(3, sizeof(char));
-					value[0] = '+';
-					value[1] = '=';
+				if (Char_is_char(lexer->contents[lexer->index + 1], '=')) {	// += operator
+					char* value = lexerBuildValue('+', '=');
 										
 					return lexerAdvanceWithToken(lexer, tokenInit(TOKEN_PLUS_EQUAL, value));
 				}
 				return lexerAdvanceWithToken(lexer, tokenInit(TOKEN_PLUS, lexerGetCurrCharAsStr(lexer)));
 				break;
 			case '-':
-				if (lexer->contents[lexer->index + 1] == '=') {	// -= operator
-					char* value = calloc(3, sizeof(char));
-					value[0] = '-';
-					value[1] = '=';
+				if (Char_is_char(lexer->contents[lexer->index + 1], '=')) {	// -= operator
+					char* value = lexerBuildValue('-', '=');
 										
 					return lexerAdvanceWithToken(lexer, tokenInit(TOKEN_MINUS_EQUAL, value));
 				}
-				if (lexer->contents[lexer->index + 1] == '>') {	// arrow operator
-					char* value = calloc(3, sizeof(char));
-					value[0] = '-';
-					value[1] = '>';
+				if (Char_is_char(lexer->contents[lexer->index + 1], '>')) {	// arrow operator
+					char* value = lexerBuildValue('-', '>');
 
 					return lexerAdvanceWithToken(lexer, tokenInit(TOKEN_ARROW, value));
 				}
@@ -185,10 +186,8 @@ token_T* lexerGetNextToken(lexer_T* lexer) {
 				return lexerAdvanceWithToken(lexer, tokenInit(TOKEN_DIVIDE, lexerGetCurrCharAsStr(lexer)));
 				break;
 			case '<':	// handle < and <=
-				if (lexer->contents[lexer->index + 1] == '=') {
-					char* value = calloc(3, sizeof(char));
-					value[0] = '<';
-					value[1] = '=';
+				if (Char_is_char(lexer->contents[lexer->index + 1], '=')) {
+					char* value = lexerBuildValue('<', '=');
 					
 					return lexerAdvanceWithToken(lexer, tokenInit(TOKEN_LESS_THAN_EQUAL, value));
 				}
@@ -196,10 +195,8 @@ token_T* lexerGetNextToken(lexer_T* lexer) {
 				return lexerAdvanceWithToken(lexer, tokenInit(TOKEN_LESS, lexerGetCurrCharAsStr(lexer)));
 				break;
 			case '>':	// handle > and >=
-				if (lexer->contents[lexer->index + 1] == '=') {
-					char* value = calloc(3, sizeof(char));
-					value[0] = '>';
-					value[1] = '=';
+				if (Char_is_char(lexer->contents[lexer->index + 1], '=')) {
+					char* value = lexerBuildValue('>', '=');
 					
 					return lexerAdvanceWithToken(lexer, tokenInit(TOKEN_MORE_THAN_EQUAL, value));
 				}
@@ -207,10 +204,8 @@ token_T* lexerGetNextToken(lexer_T* lexer) {
 				break;
 				
 			case '!':	// handle ! and !=
-				if (lexer->contents[lexer->index + 1] == '=') {
-					char* value = calloc(3, sizeof(char));
-					value[0] = '!';
-					value[1] = '=';
+				if (Char_is_char(lexer->contents[lexer->index + 1], '=')) {
+					char* value = lexerBuildValue('!', '=');
 					
 					return lexerAdvanceWithToken(lexer, tokenInit(TOKEN_NOT_EQUAL, value));
 				}
@@ -235,13 +230,7 @@ token_T* lexerGetNextToken(lexer_T* lexer) {
 			default: {
 				char message[128];
 
-				snprintf(
-					message,
-					sizeof(message),
-					"Unknown character '%c' (%d).",
-					lexer->c,
-					(unsigned char)lexer->c
-				);
+				snprintf(message, sizeof(message), "Unknown character '%c' (%d).", lexer->c, (unsigned char)lexer->c);
 
 				lexerReportDiagnostic(lexer, "E1001", message, lexer->line, lexer->column, 1);
 
@@ -251,7 +240,7 @@ token_T* lexerGetNextToken(lexer_T* lexer) {
 		}
 	}
 	
-	return tokenInit(TOKEN_EOF, calloc(1, 1));
+	return tokenInit(TOKEN_EOF, nullptr);
 }
 
 token_T* lexerCollectString(lexer_T* lexer) {
@@ -261,14 +250,14 @@ token_T* lexerCollectString(lexer_T* lexer) {
 	
 	lexerAdvance(lexer);	// skip the quotes we are encountering
 	
-	char* value = calloc(1, sizeof(char));
+	char* value = Memory_new_zero(char);
 	value[0] = '\0';
 	
-	while (lexer->c != '"') {
+	while (!Char_is_char(lexer->c, '"')) {
 		char* s = lexerGetCurrCharAsStr(lexer);
 		value = realloc(value, (strlen(value) + strlen(s) + 1) * sizeof(char));
-		strcat(value, s);
-		free(s);
+		String_cat(value, s);
+		Memory_free(s);
 		
 		lexerAdvance(lexer);
 	}
@@ -283,22 +272,22 @@ token_T* lexerCollectNumber(lexer_T* lexer) {
 	size_t startColumn = lexer->column;
 	size_t startIndex = lexer->index;
 	
-	char* value = calloc(1, sizeof(char));
+	char* value = Memory_new_zero(char);
     value[0] = '\0';
     
     bool isFloat = false;
 
-    while (isdigit((unsigned char)lexer->c) || (lexer->c == '.' && !isFloat)) {
-        if (lexer->c == '.') {
+    while (Char_is_digit(lexer->c) || (Char_is_char(lexer->c, '.') && !isFloat)) {
+        if (Char_is_char(lexer->c, '.')) {
 			isFloat = true;
 		}
         
         char* s = lexerGetCurrCharAsStr(lexer);
+		
+		value = Memory_realloc(value, strlen(value) + strlen(s) + 1);
 
-        value = realloc(value,(strlen(value) + strlen(s) + 1) * sizeof(char));
-
-        strcat(value, s);
-        free(s);
+        String_cat(value, s);
+        Memory_free(s);
 
         lexerAdvance(lexer);
     }
@@ -311,17 +300,24 @@ token_T* lexerCollectID(lexer_T* lexer) {
 	size_t startColumn = lexer->column;
 	size_t startIndex = lexer->index;
 	
-	char* value = calloc(1, sizeof(char));
+	char* value = Memory_new_zero(char);
 	value[0] = '\0';
 	
-	while (isalnum(lexer->c) || lexer->c == '_') {	// while the character is alphanumeric
+	while (Char_is_alnum(lexer->c) || Char_is_char(lexer->c, '_')) {	// while the character is alphanumeric
 		char* s = lexerGetCurrCharAsStr(lexer);
-		value = realloc(value, (strlen(value) + strlen(s) + 1) * sizeof(char));
-		strcat(value, s);
-		free(s);
+		value = Memory_realloc(value, strlen(value) + strlen(s) + 1);
+		String_cat(value, s);
+		Memory_free(s);
 		
 		lexerAdvance(lexer);
 	}
+	
+	//~ printf(
+		//~ "LEXER ID: '%s' | length: %zu | index: %zu\n",
+		//~ value,
+		//~ strlen(value),
+		//~ lexer->index
+	//~ );
 		
 	return lexerCreateToken(lexer, TOKEN_ID, value, startLine, startColumn, lexer->index - startIndex);
 }
@@ -329,7 +325,7 @@ token_T* lexerCollectID(lexer_T* lexer) {
 token_T* lexerAdvanceWithToken(lexer_T* lexer, token_T* token) {
     token->location.line = lexer->line;
     token->location.column = lexer->column;
-    token->location.length = strlen(token->value);
+    token->location.length = String_length(token->value);
 
     size_t length = token->location.length;
 
@@ -341,7 +337,7 @@ token_T* lexerAdvanceWithToken(lexer_T* lexer, token_T* token) {
 }
 
 char* lexerGetCurrCharAsStr(lexer_T* lexer) {	// for single chars
-	char* str = calloc(2, sizeof(char));
+	char* str = Memory_alloc_zero(char, 2);
 	str[0] = lexer->c;
 	str[1] = '\0';
 	

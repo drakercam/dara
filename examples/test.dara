@@ -1,0 +1,17 @@
+@import("std:array");
+@import("std:core");
+
+func main() -> noval {
+    std:core.print("Hello, World");
+    
+    array testArray = std:array[int](3);
+    std:array.add(testArray, 1);
+    std:array.add(testArray, 2);
+    std:array.add(testArray, 3);
+    
+    for (int i = 0; i < std:array.size(testArray); i += 1) {
+        std:core.print(std:core.typeof(std:array.at(testArray, i)));
+    }
+}
+
+main();

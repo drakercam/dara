@@ -4,6 +4,7 @@
 #include "lexer.h"
 #include "ast.h"
 #include "scope.h"
+#include "module.h"
 
 typedef struct PARSER_STRUCT {
 	lexer_T* lexer;
@@ -13,16 +14,20 @@ typedef struct PARSER_STRUCT {
 	
 	const char* fileName;
 	
+	moduleRegistry_T* modules;
+	
 } parser_T;
 
-parser_T* parserInit(lexer_T* lexer);
+parser_T* parserInit(lexer_T* lexer, moduleRegistry_T* modules);
 void parserFree(parser_T* parser);
-void parserEat(parser_T* parser, int tokenType); // we expect a certain token, if not we die
+void parserEat(parser_T* parser, unsigned char tokenType); // we expect a certain token, if not we die
 
 ast_T* parserParse(parser_T* parser, scope_T* scope);	// return our source code as an AST tree
 
 void parserSetNodeLocation(ast_T* node, const token_T* token);
 void parserReportError(parser_T* parser, const char* code, const char* message);
+
+ast_T* parserParseImport(parser_T* parser);
 
 /*
  * Parses an if statement, including optional else branches.
@@ -56,34 +61,34 @@ ast_T* parserParseVariable(parser_T* parser, scope_T* scope);
 ast_T* parserParseVariableDefinition(parser_T* parser, scope_T* scope);
 
 ast_T* parserParseStatement(parser_T* parser, scope_T* scope);
-ast_T* parserParseStatements(parser_T* parser, scope_T* scope);
-ast_T* parserParseFactor(parser_T* parser, scope_T* scope);
-
-/*
- * Parses a std:array constructor expression.
- */
-ast_T* parserParseArrayConstructor(parser_T* parser, scope_T* scope, sourceLocation_T startLocation);
+ast_T* parserParseBodyStatement(parser_T* parser, scope_T* scope);
+ast_T* parserParsePrimaryExpression(parser_T* parser, scope_T* scope);
 
 /*
  * Parses addition and subtraction expressions.
  */
-ast_T* parserParseExpression(parser_T* parser, scope_T* scope);
+ast_T* parserParseAdditionSubtraction(parser_T* parser, scope_T* scope);
 
 /*
  * Parses multiplication and division expressions.
  */
-ast_T* parserParseTerm(parser_T* parser, scope_T* scope);
+ast_T* parserParseMultiplicationDivision(parser_T* parser, scope_T* scope);
 
 /*
  * Parses comparison expressions, including equality and
  * relational operators.
  */
-ast_T* parserParseComparison(parser_T* parser, scope_T* scope);
+ast_T* parserParseBooleanExpression(parser_T* parser, scope_T* scope);
 
 /*
  * Parses unary expressions, including logical negation.
  */
-ast_T* parserParseUnary(parser_T* parser, scope_T* scope);
+ast_T* parserParseUnaryExpression(parser_T* parser, scope_T* scope);
+
+/*
+ * Parses a generic native type constructor expression.
+ */
+ast_T* parserParseTypeConstructor(parser_T* parser, scope_T* scope, const char* typeName, sourceLocation_T startLocation);
 
 /*
  * Parses a function definition, including its parameters, return

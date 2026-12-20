@@ -1,3 +1,5 @@
+@import("std:array");
+
 int iterations = 1000000;
 
 construct Player {
@@ -174,7 +176,7 @@ func benchmarkConstructs() -> noval {
 func benchmarkArrays() -> noval {
     std:print("[10] Array access");
 
-    array numbers = std:array(100) -> int;
+    array numbers = std:array[int](100);
     for (int i = 0; i < std:array.capacity(numbers); i += 1) {
         std:array.add(numbers, i);
     }

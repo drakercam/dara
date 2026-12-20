@@ -3,8 +3,11 @@
 
 #include <stdlib.h>
 #include <stdio.h>
-#include <string.h>
-#include <stdbool.h>
+#include <stddef.h>
+
+#include "../ctools/string_handling.h"
+#include "../ctools/memory_handling.h"
+#include "../ctools/error_handling.h"
 
 /*
  * Builds the namespace prefix for a scope.
@@ -14,16 +17,14 @@
  *   returns "a:nested:"
  */
 static char* parserGetNamespacePrefix(scope_T* scope) {
-    if (!scope || !scope->parent) {
+    if (scope == nullptr || scope->parent == nullptr) {
         return calloc(1, 1);
     }
 
     char* prefix = parserGetNamespacePrefix(scope->parent);
 
-    if (!prefix) {
-        return NULL;
-    }
-
+    IF_NULLPTR_RETURN_RESULT(prefix, "Namespace prefix is nullptr.", nullptr);
+    
     scope_T* parent = scope->parent;
 
     for (size_t i = 0; i < parent->namespaceDefinitionsSize; ++i) {
@@ -35,22 +36,20 @@ static char* parserGetNamespacePrefix(scope_T* scope) {
 
         const char* name = namespaceDefinition->namespaceDefinitionName;
 
-        size_t prefixLength = strlen(prefix);
-        size_t nameLength = strlen(name);
+        size_t prefixLength = String_length(prefix);
+        size_t nameLength = String_length(name);
+        size_t newLength = prefixLength + nameLength + 2;
+		
+		char* newPrefix = Memory_realloc(prefix, newLength);
 
-        char* newPrefix = realloc(
-            prefix,
-            prefixLength + nameLength + 2
-        );
-
-        if (!newPrefix) {
-            free(prefix);
-            return NULL;
+        if (newPrefix == nullptr) {
+            Memory_free(prefix);
+            return nullptr;
         }
 
         prefix = newPrefix;
 
-        memcpy(prefix + prefixLength, name, nameLength);
+        Memory_copy(prefix + prefixLength, name, nameLength);
         prefix[prefixLength + nameLength] = ':';
         prefix[prefixLength + nameLength + 1] = '\0';
 
@@ -78,28 +77,23 @@ void parserReportError(parser_T* parser, const char* code, const char* message) 
     char* ownedCode = calloc(strlen(code) + 1, sizeof(char));
     char* ownedMessage = calloc(strlen(message) + 1, sizeof(char));
 
-    if (ownedCode == (void*)0 || ownedMessage == (void*)0) {
-        free(ownedCode);
-        free(ownedMessage);
-        fprintf(stderr, "Failed to allocate diagnostic.\n");
-        exit(EXIT_FAILURE);
+    if (ownedCode == nullptr || ownedMessage == nullptr) {
+        Memory_free(ownedCode);
+        Memory_free(ownedMessage);
+        LOG_ERROR("Failed to allocate diagnostic.");
+        exit(1);
     }
 
-    strcpy(ownedCode, code);
-    strcpy(ownedMessage, message);
+    String_copy(ownedCode, code);
+    String_copy(ownedMessage, message);
 
-    diagnostic_T* diagnostic = diagnosticInit(
-        DIAGNOSTIC_PARSER,
-        ownedCode,
-        ownedMessage,
-        parser->currentToken->location
-    );
+    diagnostic_T* diagnostic = diagnosticInit(DIAGNOSTIC_PARSER, ownedCode, ownedMessage, parser->currentToken->location);
 
-    if (diagnostic == (void*)0) {
-        free(ownedCode);
-        free(ownedMessage);
-        fprintf(stderr, "Failed to allocate diagnostic.\n");
-        exit(EXIT_FAILURE);
+    if (diagnostic == nullptr) {
+        Memory_free(ownedCode);
+        Memory_free(ownedMessage);
+        LOG_ERROR("Failed to allocate diagnostic.");
+        exit(1);
     }
 
     diagnosticPrint(diagnostic, parser->fileName);
@@ -111,9 +105,8 @@ void parserReportError(parser_T* parser, const char* code, const char* message) 
  * The token must remain valid while this function runs.
  */
 void parserSetNodeLocation(ast_T* node, const token_T* token) {
-    if (node == (void*)0 || token == (void*)0) {
-        return;
-    }
+    IF_NULLPTR_RETURN(node, "Can't set location, node is nullptr.");
+    IF_NULLPTR_RETURN(token, "Can't set location, token is nullptr");
 
     node->location = token->location;
 }
@@ -201,10 +194,7 @@ static bool parserLooksLikeAssignment(parser_T* parser) {
         token = lexerGetNextToken(&lookahead);
     }
 
-    bool result =
-    token->type == TOKEN_EQUALS ||
-    token->type == TOKEN_PLUS_EQUAL ||
-    token->type == TOKEN_MINUS_EQUAL;
+    bool result = token->type == TOKEN_EQUALS || token->type == TOKEN_PLUS_EQUAL || token->type == TOKEN_MINUS_EQUAL;
 
     tokenFree(token);
 
@@ -212,19 +202,20 @@ static bool parserLooksLikeAssignment(parser_T* parser) {
 }
 
 
-parser_T* parserInit(lexer_T* lexer) {
+parser_T* parserInit(lexer_T* lexer, moduleRegistry_T* modules) {
 	parser_T* parser = calloc(1, sizeof(parser_T));
 	parser->lexer = lexer;
+	parser->modules = modules;
 	parser->currentToken = lexerGetNextToken(lexer);
 	parser->previousToken = (void*)0;
-	
+
 	parser->scope = scopeInit();
-	
+
 	return parser;
 }
 
 void parserFree(parser_T* parser) {
-	if (parser == (void*)0) {
+	if (parser == nullptr) {
 		return;
 	}
 	
@@ -233,7 +224,7 @@ void parserFree(parser_T* parser) {
 	
 	scopeFree(parser->scope);
 	
-	free(parser);
+	Memory_free(parser);
 }
 
 
@@ -278,7 +269,8 @@ static const char* parserTokenTypeName(int tokenType) {
  * Consumes the current token if it matches the expected type.
  * Otherwise, reports a syntax diagnostic and terminates parsing.
  */
-void parserEat(parser_T* parser, int tokenType) {
+void parserEat(parser_T* parser, unsigned char tokenType) {
+	
     if (parser->currentToken->type == tokenType) {
         tokenFree(parser->previousToken);
         parser->previousToken = parser->currentToken;
@@ -286,61 +278,49 @@ void parserEat(parser_T* parser, int tokenType) {
         return;
     }
 
-        char message[512];
+	char message[512];
 
-    snprintf(
-        message,
-        sizeof(message),
-        "Expected %s, but found %s%s%s.",
-        parserTokenTypeName(tokenType),
-        parser->currentToken->value != (void*)0 ? "'" : "",
-        parser->currentToken->value != (void*)0
-            ? parser->currentToken->value
-            : parserTokenTypeName(parser->currentToken->type),
-        parser->currentToken->value != (void*)0 ? "'" : ""
-    );
+	snprintf(message, sizeof(message), "Expected %s, but found %s%s%s.",
+		parserTokenTypeName(tokenType), parser->currentToken->value != nullptr ? "'" : "",
+		parser->currentToken->value != nullptr ? parser->currentToken->value : parserTokenTypeName(parser->currentToken->type),
+		parser->currentToken->value != nullptr ? "'" : "");
 
-    parserReportError(parser, "E1101", message);
-    exit(EXIT_FAILURE);
+	parserReportError(parser, "E1101", message);
+	exit(1);
 }
 
 ast_T* parserParse(parser_T* parser, scope_T* scope) {
-	return parserParseStatements(parser, scope);
+	return parserParseBodyStatement(parser, scope);
 }
 
 ast_T* parserParseStatement(parser_T* parser, scope_T* scope) {
+	if (parser->currentToken->type == TOKEN_AT) {
+		return parserParseImport(parser);
+	}
+	
     if (parser->currentToken->type == TOKEN_ID) {
+		
         const char* value = parser->currentToken->value;
 
-		if (strcmp(value, "if") == 0) {
+		if (String_compare(value, "if")) {
 			return parserParseIfStatement(parser, scope);
 		}
 		
-		if (strcmp(value, "while") == 0) {
+		if (String_compare(value, "while")) {
 			return parserParseWhileLoop(parser, scope);
 		}
 		
-		if (strcmp(value, "for") == 0) {
+		if (String_compare(value, "for")) {
 			return parserParseForLoop(parser, scope);
 		}
 
-        if (
-            strcmp(value, "construct") == 0 ||
-            strcmp(value, "namespace") == 0 ||
-            strcmp(value, "var") == 0 ||
-            strcmp(value, "auto") == 0 ||
-            strcmp(value, "int") == 0 ||
-            strcmp(value, "float") == 0 ||
-            strcmp(value, "string") == 0 ||
-            strcmp(value, "bool") == 0 ||
-            strcmp(value, "color") == 0 ||
-            strcmp(value, "func") == 0 ||
-            strcmp(value, "array") == 0 ||
-            strcmp(value, "return") == 0 ||
-            strcmp(value, "const") == 0
-        ) {
-            return parserParseID(parser, scope);
-        }
+        if (String_compare(value, "construct") 	|| String_compare(value, "namespace") 	|| String_compare(value, "var") 	||
+			String_compare(value, "auto") 		|| String_compare(value, "int") 		|| String_compare(value, "float") 	||
+			String_compare(value, "string") 	|| String_compare(value, "bool") 		|| String_compare(value, "func") 	||
+			String_compare(value, "array") 		|| String_compare(value, "return") 		|| String_compare(value, "const")) 	{
+				
+			return parserParseID(parser, scope);
+		}
         
         if (parserLooksLikeTypedDeclaration(parser)) {
 			return parserParseVariableDefinition(parser, scope);
@@ -350,7 +330,7 @@ ast_T* parserParseStatement(parser_T* parser, scope_T* scope) {
 			return parserParseAssignment(parser, scope);
 		}
 
-		ast_T* expression = parserParseComparison(parser, scope);
+		ast_T* expression = parserParseBooleanExpression(parser, scope);
 
 		if (parser->currentToken->type == TOKEN_EQUALS ||
 			parser->currentToken->type == TOKEN_PLUS_EQUAL ||
@@ -365,65 +345,94 @@ ast_T* parserParseStatement(parser_T* parser, scope_T* scope) {
 		return expression;
     }
 
-    return parserParseComparison(parser, scope);
+    return parserParseBooleanExpression(parser, scope);
+}
+
+ast_T* parserParseImport(parser_T* parser) {
+	parserEat(parser, TOKEN_AT);
+
+	if (parser->currentToken->type != TOKEN_ID ||
+		!String_compare(parser->currentToken->value, "import")) {
+		parserReportError(parser, "E1107", "Expected 'import' after '@'.");
+		exit(1);
+	}
+
+	parserEat(parser, TOKEN_ID);
+	parserEat(parser, TOKEN_LEFTPAREN);
+
+	if (parser->currentToken->type != TOKEN_STRING) {
+		parserReportError(parser, "E1108", "Expected a module name string in import directive.");
+		exit(1);
+	}
+
+	const char* moduleName = parser->currentToken->value;
+
+	if (!moduleRegistryImport(parser->modules, moduleName)) {
+		parserReportError(parser, "E1109", "Failed to import module.");
+		exit(1);
+	}
+
+	parserEat(parser, TOKEN_STRING);
+	parserEat(parser, TOKEN_RIGHTPAREN);
+
+	return astInit(AST_NOOP);
 }
 
 static void parserRegisterFunctionDefinition(scope_T* scope, ast_T* statement, ast_T* compound) {
 	char* namespacePrefix = parserGetNamespacePrefix(scope);
 	
-	if (!namespacePrefix) {
-		printf("Failed to allocate namespace prefix.\n");
+	if (namespacePrefix == nullptr) {
+		LOG_ERROR("Failed to allocate namespace prefix.");
 		astFree(compound);
 		exit(1);
 	}
 	
-	size_t prefixLength = strlen(namespacePrefix);
-	size_t nameLength = strlen(statement->functionDefinitionName);
+	size_t prefixLength = String_length(namespacePrefix);
+	size_t nameLength = String_length(statement->functionDefinitionName);
 	
-	char* qualifiedName = malloc(prefixLength + nameLength + 1);
+	char* qualifiedName = Memory_alloc_zero(char, prefixLength + nameLength + 1);
 	
 	if (!qualifiedName) {
-		printf("Failed to allocated qualified function name.\n");
-		free(namespacePrefix);
+		LOG_ERROR("Failed to allocated qualified function name.");
+		Memory_free(namespacePrefix);
 		astFree(compound);
 		exit(1);
 	}
 	
-	memcpy(qualifiedName, namespacePrefix, prefixLength);
-	memcpy(qualifiedName + prefixLength, statement->functionDefinitionName, nameLength + 1);
+	Memory_copy(qualifiedName, namespacePrefix, prefixLength);
+	Memory_copy(qualifiedName + prefixLength, statement->functionDefinitionName, nameLength + 1);
 	
 	callable_T* callable = scopeRegisterDaraFunction(parserGetRootScope(scope), qualifiedName, statement);
 	
-	if (!callable) {
-		printf("Failed to register function '%s'.\n", qualifiedName);
-		free(qualifiedName);
-		free(namespacePrefix);
+	if (callable == nullptr) {
+		ERROR_FORMAT("Failed to register function '%s'.", qualifiedName);
+		Memory_free(qualifiedName);
+		Memory_free(namespacePrefix);
 		astFree(compound);
 		exit(1);
 	}
 	
-	free(qualifiedName);
-	free(namespacePrefix);
+	Memory_free(qualifiedName);
+	Memory_free(namespacePrefix);
 }
 
 static bool parserIsBlockDefinition(ast_T* statement) {
-	return statement->type == AST_CONSTRUCT_DEFINITION ||
-		   statement->type == AST_NAMESPACE_DEFINITION || 
-		   statement->type == AST_FUNCTION_DEFINITION ||
-		   statement->type == AST_FOR_LOOP ||
-		   statement->type == AST_WHILE_LOOP ||
-		   statement->type == AST_IF_STATEMENT;
+	
+	unsigned char type = statement->type;
+	
+	return (type == AST_CONSTRUCT_DEFINITION || type == AST_NAMESPACE_DEFINITION ||  type == AST_FUNCTION_DEFINITION || 
+			type == AST_FOR_LOOP || type == AST_WHILE_LOOP || type == AST_IF_STATEMENT);
 }
 
-ast_T* parserParseStatements(parser_T* parser, scope_T* scope) {
+ast_T* parserParseBodyStatement(parser_T* parser, scope_T* scope) {
     ast_T* compound = astInit(AST_COMPOUND);
     parserSetNodeLocation(compound, parser->currentToken);
     compound->scope = scope;
-
+    
     while (parser->currentToken->type != TOKEN_RIGHTBRACE && parser->currentToken->type != TOKEN_EOF) {
         ast_T* statement = parserParseStatement(parser, scope);
 
-        if (statement == (void*)0) {
+        if (statement == nullptr) {
             break;
         }
 
@@ -435,17 +444,14 @@ ast_T* parserParseStatements(parser_T* parser, scope_T* scope) {
 		}
 
         size_t newSize = compound->compoundSize + 1;
+		
+		ast_T** newValue = Memory_realloc(compound->compoundValue, newSize);
 
-        ast_T** newValue = realloc(
-            compound->compoundValue,
-            newSize * sizeof(ast_T*)
-        );
-
-        if (newValue == (void*)0) {
+        if (newValue == nullptr) {
+			LOG_ERROR("Failed to allocate compound statements");
             astFree(statement);
             astFree(compound);
-            printf("Failed to allocate compound statements\n");
-            exit(EXIT_FAILURE);
+            exit(1);
         }
 
         compound->compoundValue = newValue;
@@ -455,24 +461,24 @@ ast_T* parserParseStatements(parser_T* parser, scope_T* scope) {
 		if (parserIsBlockDefinition(statement)) {
 			continue;	// no need for semi-colon
 		}
+		
+		unsigned char tokenType = parser->currentToken->type;
 
-        if (parser->currentToken->type == TOKEN_SEMI) {
+
+        if (tokenType == TOKEN_SEMI) {
             parserEat(parser, TOKEN_SEMI);
         }
-		else if (parser->currentToken->type == TOKEN_EQUALS ||
-			parser->currentToken->type == TOKEN_PLUS_EQUAL ||
-			parser->currentToken->type == TOKEN_MINUS_EQUAL) {
+		else if (tokenType == TOKEN_EQUALS || tokenType == TOKEN_PLUS_EQUAL || tokenType == TOKEN_MINUS_EQUAL) {
 				
 			parserReportError(parser, "E1103", "Invalid assignment target.");
 			astFree(compound);
-			exit(EXIT_FAILURE);
+			exit(1);
 		}
-		else if (parser->currentToken->type != TOKEN_RIGHTBRACE &&
-			parser->currentToken->type != TOKEN_EOF) {
+		else if (tokenType != TOKEN_RIGHTBRACE && tokenType != TOKEN_EOF) {
 				
 			parserReportError(parser,"E1105", "Expected ';' or End of Block.");
 			astFree(compound);
-			exit(EXIT_FAILURE);
+			exit(1);
 		}
     }
 
@@ -481,16 +487,16 @@ ast_T* parserParseStatements(parser_T* parser, scope_T* scope) {
 
 static void parserParseMethodCallArguments(parser_T* parser, scope_T* scope, ast_T* methodCall) {
 	parserEat(parser, TOKEN_LEFTPAREN);
-	
+		
 	if (parser->currentToken->type != TOKEN_RIGHTPAREN) {
 		while (1) {
-			ast_T* argument = parserParseComparison(parser, scope);
+			ast_T* argument = parserParseBooleanExpression(parser, scope);
 			
 			size_t newSize = methodCall->methodCallArgumentsSize+1;
 			
-			ast_T** newArguments = realloc(methodCall->methodCallArguments, newSize * sizeof(ast_T*));
-			if (!newArguments) {
-				printf("Failed to allocate method arguments.\n");
+			ast_T** newArguments = Memory_realloc(methodCall->methodCallArguments, newSize);
+			if (newArguments == nullptr) {
+				LOG_ERROR("Failed to allocate method arguments.");
 				astFree(argument);
 				astFree(methodCall);
 				exit(1);
@@ -511,7 +517,211 @@ static void parserParseMethodCallArguments(parser_T* parser, scope_T* scope, ast
 	parserEat(parser, TOKEN_RIGHTPAREN);
 }
 
-ast_T* parserParseFactor(parser_T* parser, scope_T* scope) {
+// parse qualified name, handle qualified function calls, qualified variables, qualified construct methods
+static ast_T* parserParseQualifiedExpression(parser_T* parser, scope_T* scope, sourceLocation_T location) {
+	char* qualifiedName = parserParseQualifiedFunctionName(parser);
+	
+	bool isBuiltinNamespace = String_compare_n(qualifiedName, "std:", 4);
+
+	// Parse dotted builtin module functions, e.g. std:array.capacity.
+	if (isBuiltinNamespace && parser->currentToken->type == TOKEN_DOT) {
+		parserEat(parser, TOKEN_DOT);
+
+		if (parser->currentToken->type != TOKEN_ID) {
+			parserReportError(parser, "E1120", "Expected a function name after '.'.");
+			Memory_free(qualifiedName);
+			exit(1);
+		}
+
+		const char* segment = parser->currentToken->value;
+		size_t segmentLength = String_length(segment);
+
+		char* expandedName = Memory_realloc(
+			qualifiedName,
+			String_length(qualifiedName) + segmentLength + 2
+		);
+
+		if (expandedName == nullptr) {
+			LOG_ERROR("Failed to allocate qualified function name");
+			Memory_free(qualifiedName);
+			exit(1);
+		}
+
+		qualifiedName = expandedName;
+
+		size_t nameLength = String_length(qualifiedName);
+		qualifiedName[nameLength] = '.';
+		Memory_copy(qualifiedName + nameLength + 1, segment, segmentLength + 1);
+
+		parserEat(parser, TOKEN_ID);
+	}
+	
+	// A qualified name followed by '[' is a generic type constructor.
+	if (parser->currentToken->type == TOKEN_LEFTBRACKET) {
+		ast_T* constructor = parserParseTypeConstructor(parser, scope, qualifiedName, location);
+		Memory_free(qualifiedName);
+		return constructor;
+	}
+
+	// A qualified name followed by '(' is a function call.
+	if (parser->currentToken->type == TOKEN_LEFTPAREN) {
+		ast_T* functionCall = parserParseFunctionCallNamed(parser, scope, qualifiedName);
+		Memory_free(qualifiedName);
+		return functionCall;
+	}
+	
+	if (scopeGetQualifiedConstructDefinition(scope, qualifiedName) == nullptr && !isBuiltinNamespace) {
+		ast_T* variable = astInit(AST_VARIABLE);
+		
+		variable->variableName = qualifiedName;
+		variable->scope = scope;
+		variable->location = location;
+
+		return variable;
+	}
+
+	char* constructName = qualifiedName;
+
+	parserEat(parser, TOKEN_DOT);
+
+	if (parser->currentToken->type != TOKEN_ID) {
+		parserReportError(parser, "E1120", "Expected a method name after a qualified construct.");
+		Memory_free(constructName);
+		exit(1);
+	}
+
+	ast_T* methodCall = astInit(AST_METHOD_CALL);
+	methodCall->location = location;
+	methodCall->methodCallConstructName = constructName;
+
+	methodCall->methodCallName = Memory_alloc_zero(char, String_length(parser->currentToken->value) + 1);
+
+	if (methodCall->methodCallName == nullptr) {
+		LOG_ERROR("Failed to allocate method name\n");
+		astFree(methodCall);
+		exit(1);
+	}
+
+	String_copy(methodCall->methodCallName, parser->currentToken->value);
+
+	parserEat(parser, TOKEN_ID);
+	methodCall->scope = scope;
+
+	parserParseMethodCallArguments(parser, scope, methodCall);
+	
+	return methodCall;
+}
+
+// handle .field, .method()
+static ast_T* parserParsePostfixExpression(parser_T* parser, scope_T* scope, sourceLocation_T location) {
+	ast_T* object;
+	
+	if (String_compare(parser->currentToken->value, "construct")) {
+		object = parserParseConstructInstantiation(parser, scope);
+	}
+	else if (String_compare(parser->currentToken->value, "true") || String_compare(parser->currentToken->value, "false")) {
+		object = astInit(AST_BOOLEAN);
+		parserSetNodeLocation(object, parser->currentToken);
+		object->booleanValue = String_compare(parser->currentToken->value, "true");
+		object->scope = scope;
+
+		parserEat(parser, TOKEN_ID);
+	}
+	else {
+		object = parserParseID(parser, scope);
+	}
+
+	while (parser->currentToken->type == TOKEN_DOT) {
+		parserEat(parser, TOKEN_DOT);
+
+		if (parser->currentToken->type != TOKEN_ID) {
+			parserReportError(parser, "E1121", "Expected field or method name after '.'.");
+			astFree(object);
+			exit(1);
+		}
+
+		char* fieldName = Memory_alloc_zero(char, String_length(parser->currentToken->value) + 1);
+
+		if (fieldName == nullptr) {
+			LOG_ERROR("Failed to allocate member name\n");
+			astFree(object);
+			exit(1);
+		}
+
+		String_copy(fieldName, parser->currentToken->value);
+
+		// Consume the field or method name first.
+		parserEat(parser, TOKEN_ID);
+
+		// A name followed by '(' is a method call.
+		if (parser->currentToken->type == TOKEN_LEFTPAREN) {
+			if (object->type != AST_VARIABLE) {
+				parserReportError(parser, "E1122", "Expected a construct name before method call.");
+				Memory_free(fieldName);
+				astFree(object);
+				exit(1);
+			}
+
+			ast_T* methodCall = astInit(AST_METHOD_CALL);
+			methodCall->location = object->location;
+			
+			methodCall->methodCallConstructName = Memory_alloc_zero(char, String_length(object->variableName) + 1);
+
+			if (methodCall->methodCallConstructName == nullptr) {
+				LOG_ERROR("Failed to allocate construct name\n");
+				Memory_free(fieldName);
+				astFree(object);
+				astFree(methodCall);
+				exit(EXIT_FAILURE);
+			}
+
+			String_copy(methodCall->methodCallConstructName, object->variableName);
+
+			methodCall->methodCallName = fieldName;
+			methodCall->scope = scope;
+
+			astFree(object);
+			object = nullptr;
+
+			parserParseMethodCallArguments(parser, scope, methodCall);
+
+			object = methodCall;
+		}
+		else {
+			ast_T* member = astInit(AST_MEMBER_ACCESS);
+
+			member->memberAccessObject = object;
+			member->memberAccessField = fieldName;
+			member->scope = scope;
+
+			object = member;
+		}
+	}
+	
+	object->location = location;
+	return object;
+}
+
+// parse qualified names, boolean literals, construct instantiation, variable identifiers, member access and member method calls
+static ast_T* parserParseIdentifierExpression(parser_T* parser, scope_T* scope) {
+	// Check whether this is a qualified construct name: std:array...
+	sourceLocation_T startLocation = parser->currentToken->location;
+	lexer_T lookahead = *parser->lexer;
+	token_T* nextToken = lexerGetNextToken(&lookahead);
+
+	bool isQualifiedName = nextToken->type == TOKEN_COLON;
+	tokenFree(nextToken);
+
+	if (isQualifiedName) {
+		return parserParseQualifiedExpression(parser, scope, startLocation);
+	}
+		
+	return parserParsePostfixExpression(parser, scope, startLocation);
+}
+
+// parses basic building blocks of expressions such as literals, identifiers, function calls, construct instantiation, member access
+// method calls, parenthesized expressions
+ast_T* parserParsePrimaryExpression(parser_T* parser, scope_T* scope) {
     switch (parser->currentToken->type) {
         case TOKEN_STRING:
             return parserParseString(parser, scope);
@@ -519,191 +729,19 @@ ast_T* parserParseFactor(parser_T* parser, scope_T* scope) {
         case TOKEN_NUMBER:
             return parserParseNumber(parser, scope);
 
-        case TOKEN_ID: {
-			// Check whether this is a qualified construct name: std:array...
-			sourceLocation_T startLocation = parser->currentToken->location;
-			lexer_T lookahead = *parser->lexer;
-			token_T* nextToken = lexerGetNextToken(&lookahead);
+        case TOKEN_ID:
+			return parserParseIdentifierExpression(parser, scope);
 
-			bool isQualifiedName = nextToken->type == TOKEN_COLON;
-			tokenFree(nextToken);
+		case TOKEN_LEFTPAREN: {
+			parserEat(parser, TOKEN_LEFTPAREN);
 
-			if (isQualifiedName) {
-				char* qualifiedName = parserParseQualifiedFunctionName(parser);
-				
-				if (strcmp(qualifiedName, "std:array") == 0 && parser->currentToken->type == TOKEN_LEFTPAREN) {
-					free(qualifiedName);
-					return parserParseArrayConstructor(parser, scope, startLocation);
-				}
+			ast_T* expression = parserParseBooleanExpression(parser, scope);
 
-				// A qualified name followed by '(' is a function call.
-				if (parser->currentToken->type == TOKEN_LEFTPAREN) {
-					ast_T* functionCall = parserParseFunctionCallNamed(parser, scope, qualifiedName);
-					free(qualifiedName);
-					return functionCall;
-				}
+			parserEat(parser, TOKEN_RIGHTPAREN);
+			return expression;
+		}
 
-				bool isBuiltinNamespace = strncmp(qualifiedName, "std:", 4) == 0;
-
-				if (scopeGetQualifiedConstructDefinition(scope, qualifiedName) == (void*)0 && !isBuiltinNamespace) {
-					ast_T* variable = astInit(AST_VARIABLE);
-					variable->variableName = qualifiedName;
-					variable->scope = scope;
-					variable->location = startLocation;
-
-					return variable;
-				}
-
-				char* constructName = qualifiedName;
-
-				parserEat(parser, TOKEN_DOT);
-
-				if (parser->currentToken->type != TOKEN_ID) {
-					parserReportError(parser, "E1120", "Expected a method name after a qualified construct.");
-					free(constructName);
-					exit(EXIT_FAILURE);
-				}
-
-				ast_T* methodCall = astInit(AST_METHOD_CALL);
-				methodCall->location = startLocation;
-				methodCall->methodCallConstructName = constructName;
-
-				methodCall->methodCallName = calloc(
-					strlen(parser->currentToken->value) + 1,
-					sizeof(char)
-				);
-
-				if (methodCall->methodCallName == (void*)0) {
-					printf("Failed to allocate method name\n");
-					astFree(methodCall);
-					exit(EXIT_FAILURE);
-				}
-
-				strcpy(
-					methodCall->methodCallName,
-					parser->currentToken->value
-				);
-
-				parserEat(parser, TOKEN_ID);
-				methodCall->scope = scope;
-
-				parserParseMethodCallArguments(parser, scope, methodCall);
-				
-				return methodCall;
-			}
-
-			
-            ast_T* object;
-
-            if (strcmp(parser->currentToken->value, "construct") == 0) {
-                object = parserParseConstructInstantiation(parser, scope);
-            }
-            else if (
-                strcmp(parser->currentToken->value, "true") == 0 ||
-                strcmp(parser->currentToken->value, "false") == 0
-            ) {
-                object = astInit(AST_BOOLEAN);
-                parserSetNodeLocation(object, parser->currentToken);
-                object->booleanValue =
-                    strcmp(parser->currentToken->value, "true") == 0;
-                object->scope = scope;
-
-                parserEat(parser, TOKEN_ID);
-            }
-            else {
-                object = parserParseID(parser, scope);
-            }
-
-            while (parser->currentToken->type == TOKEN_DOT) {
-                parserEat(parser, TOKEN_DOT);
-
-                if (parser->currentToken->type != TOKEN_ID) {
-                    parserReportError(parser, "E1121", "Expected field or method name after '.'.");
-                    astFree(object);
-                    exit(1);
-                }
-
-                char* fieldName = calloc(
-                    strlen(parser->currentToken->value) + 1,
-                    sizeof(char)
-                );
-
-                if (fieldName == (void*)0) {
-                    printf("Failed to allocate member name\n");
-                    astFree(object);
-                    exit(EXIT_FAILURE);
-                }
-
-                strcpy(fieldName, parser->currentToken->value);
-
-                // Consume the field or method name first.
-                parserEat(parser, TOKEN_ID);
-
-                // A name followed by '(' is a method call.
-                if (parser->currentToken->type == TOKEN_LEFTPAREN) {
-                    if (object->type != AST_VARIABLE) {
-                        parserReportError(parser, "E1122", "Expected a construct name before method call.");
-                        free(fieldName);
-                        astFree(object);
-                        exit(EXIT_FAILURE);
-                    }
-
-                    ast_T* methodCall = astInit(AST_METHOD_CALL);
-                    methodCall->location = object->location;
-
-                    methodCall->methodCallConstructName = calloc(
-                        strlen(object->variableName) + 1,
-                        sizeof(char)
-                    );
-
-                    if (methodCall->methodCallConstructName == (void*)0) {
-                        printf("Failed to allocate construct name\n");
-                        free(fieldName);
-                        astFree(object);
-                        astFree(methodCall);
-                        exit(EXIT_FAILURE);
-                    }
-
-                    strcpy(
-                        methodCall->methodCallConstructName,
-                        object->variableName
-                    );
-
-                    methodCall->methodCallName = fieldName;
-                    methodCall->scope = scope;
-
-                    astFree(object);
-                    object = (void*)0;
-
-					parserParseMethodCallArguments(parser, scope, methodCall);
-
-                    object = methodCall;
-                }
-                else {
-                    ast_T* member = astInit(AST_MEMBER_ACCESS);
-
-                    member->memberAccessObject = object;
-                    member->memberAccessField = fieldName;
-                    member->scope = scope;
-
-                    object = member;
-                }
-            }
-			
-			object->location = startLocation;
-            return object;
-        }
-
-        case TOKEN_LEFTPAREN: {
-            parserEat(parser, TOKEN_LEFTPAREN);
-
-            ast_T* expression = parserParseComparison(parser, scope);
-
-            parserEat(parser, TOKEN_RIGHTPAREN);
-            return expression;
-        }
-
-        default: {
+		default: {
 			char message[256];
 
 			const char* tokenValue = parser->currentToken->value;
@@ -713,42 +751,34 @@ ast_T* parserParseFactor(parser_T* parser, scope_T* scope) {
 				message,
 				sizeof(message),
 				"Expected an expression, but found %s%s%s.",
-				tokenValue != (void*)0 ? "'" : "",
-				tokenValue != (void*)0 ? tokenValue : tokenName,
-				tokenValue != (void*)0 ? "'" : ""
+				tokenValue != nullptr ? "'" : "",
+				tokenValue != nullptr ? tokenValue : tokenName,
+				tokenValue != nullptr ? "'" : ""
 			);
 
 			parserReportError(parser, "E1102", message);
-			exit(EXIT_FAILURE);
+			exit(1);
 		}
-    }
+	}
 }
 
 ast_T* parserParseID(parser_T* parser, scope_T* scope) {
-	
-	if (strcmp(parser->currentToken->value, "namespace") == 0) {
+	const char* value = parser->currentToken->value;
+
+	if (String_compare(value, "namespace")) {
 		return parserParseNamespaceDefinition(parser, scope);
 	}
-	else if (strcmp(parser->currentToken->value, "construct") == 0) {
+	else if (String_compare(value, "construct")) {
 		return parserParseConstructDefinition(parser, scope);
 	}
-	else if (
-		strcmp(parser->currentToken->value, "const") == 0 ||
-		strcmp(parser->currentToken->value, "var") == 0 ||
-		strcmp(parser->currentToken->value, "auto") == 0 ||
-		strcmp(parser->currentToken->value, "int") == 0 ||
-		strcmp(parser->currentToken->value, "string") == 0 ||
-		strcmp(parser->currentToken->value, "bool") == 0 ||
-		strcmp(parser->currentToken->value, "color") == 0 ||
-		strcmp(parser->currentToken->value, "float") == 0 ||
-		strcmp(parser->currentToken->value, "array") == 0
-	) {
+	else if (String_compare(value, "const") || String_compare(value, "var") || String_compare(value, "auto") || String_compare(value, "int") || 
+		String_compare(value, "string") || String_compare(value, "bool") || String_compare(value, "float") || String_compare(value, "array")) {	
 		return parserParseVariableDefinition(parser, scope);
 	}
-	else if (strcmp(parser->currentToken->value, "func") == 0) {
+	else if (String_compare(value, "func")) {
 		return parserParseFunctionDefinition(parser, scope);
 	}
-	else if (strcmp(parser->currentToken->value, "return") == 0) {
+	else if (String_compare(value, "return")) {
 		return parserParseReturnStatement(parser, scope);
 	}
 	else {

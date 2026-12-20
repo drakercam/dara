@@ -82,7 +82,7 @@ static value_T* builtinFunctionTimerEnd(visitor_T* visitor, ast_T** args, int ar
     return valueInit(VALUE_NULL);
 }
 
-void builtinRegisterUtils(scope_T* scope) {
-	scopeRegisterNativeFunction(scope, "std:timer.begin", builtinFunctionTimerBegin);
-	scopeRegisterNativeFunction(scope, "std:timer.end", builtinFunctionTimerEnd);
+void builtinRegisterUtils(module_T* module) {
+	scopeRegisterNativeFunction(module->scope, "begin", builtinFunctionTimerBegin);
+	scopeRegisterNativeFunction(module->scope, "end", builtinFunctionTimerEnd);
 }
