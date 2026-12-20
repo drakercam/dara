@@ -8,7 +8,7 @@ typedef struct File {
 } File;
 
 void File_zero_set(File* f);
-void File_set_name(File* file, char* name);
+void File_set_name(File* file, const char* name);
 void File_read_contents(File* f);
 void File_free(File* f);
 

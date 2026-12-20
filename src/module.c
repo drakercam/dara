@@ -1,15 +1,76 @@
 #include "include/module.h"
+#include "include/ast.h"
+#include "include/lexer.h"
+#include "include/parser.h"
 
+#include <stdio.h>
+#include <stdlib.h>
 #include <stddef.h>
 
 #include "ctools/memory_handling.h"
 #include "ctools/string_handling.h"
 #include "ctools/error_handling.h"
+#include "ctools/file_handling.h"
+
+static void daraModuleLoad(module_T* module);
 
 moduleRegistry_T* moduleRegistryInit(void) {
 	moduleRegistry_T* registry = Memory_new_zero(moduleRegistry_T);
 	IF_NULLPTR_RETURN_RESULT(registry, "Failed to allocate module registry.", nullptr);
 	return registry;
+}
+
+static void daraModuleLoad(module_T* module) {
+	IF_NULLPTR_RETURN(module, "Dara module is nullptr");
+	const char* path = module->path;
+	
+	if (path == nullptr) {
+		LOG_ERROR("Dara module path is nullptr");
+		module->state = MODULE_FAILED;
+		return;
+	}
+
+	File file;
+	File_zero_set(&file);
+	File_set_name(&file, path);
+	File_read_contents(&file);
+
+	if (file.contents == nullptr) {
+		ERROR_FORMAT("Failed to read Dara module '%s'.", path);
+		module->state = MODULE_FAILED;
+		return;
+	}
+
+	lexer_T* lexer = lexerInit(file.contents, path);
+
+	if (lexer == nullptr) {
+		module->state = MODULE_FAILED;
+		File_free(&file);
+		return;
+	}
+
+	parser_T* parser = parserInit(lexer, module->registry);
+
+	if (parser == nullptr) {
+		module->state = MODULE_FAILED;
+		lexerFree(lexer);
+		return;
+	}
+
+	parser->fileName = path;
+
+	module->ast = parserParse(parser, parser->scope);
+
+	if (module->ast == nullptr) {
+		module->state = MODULE_FAILED;
+	} else {
+		scopeFree(module->scope);
+		module->scope = parser->scope;
+		parser->scope = nullptr;
+	}
+
+	parserFree(parser);
+	lexerFree(lexer);
 }
 
 static void nativeTypeFree(nativeType_T* type) {
@@ -27,7 +88,9 @@ static void moduleFree(module_T* module) {
 	}
 	
 	Memory_free(module->name);
+	Memory_free(module->path);
 	scopeFree(module->scope);
+	astFree(module->ast);
 	
 	for (size_t i = 0; i < module->typesSize; ++i) {
 		nativeTypeFree(module->types[i]);
@@ -71,8 +134,54 @@ bool moduleRegistryImport(moduleRegistry_T* registry, const char* name) {
 	module_T* module = moduleRegistryGet(registry, name);
 
 	if (module == nullptr) {
-		ERROR_FORMAT("Module '%s' does not exist.", name);
-		return false;
+		const char* baseName = String_basename(name);
+		const char* extension = ".dara";
+
+		bool hasExtension = String_ends_with(baseName, extension);
+
+		size_t logicalLength = String_length_without_suffix(baseName, extension);
+
+		IF_ERROR_RETURN_RESULT(logicalLength == 0, "Dara module name is empty.", false);
+
+		char* logicalName = Memory_alloc_zero(char, logicalLength + 1);
+		if (logicalName == nullptr) {
+			LOG_ERROR("Failed to allocate logical module name.");
+			return false;
+		}
+		
+		String_copy_n(logicalName, baseName, logicalLength);
+
+		// Check for an existing module with the same logical name.
+		module = moduleRegistryGet(registry, logicalName);
+
+		if (module != nullptr) {
+			ERROR_FORMAT("Module name '%s' is already registered.", logicalName);
+			Memory_free(logicalName);
+			return false;
+		}
+
+		module = moduleRegistryAdd(registry, logicalName, MODULE_DARA, daraModuleLoad);
+		Memory_free(logicalName);
+
+		if (module == nullptr) {
+			ERROR_FORMAT("Failed to register Dara module '%s'.", name);
+			return false;
+		}
+
+		size_t pathLength = String_length(name) + (hasExtension ? 0 : String_length(extension));
+		module->path = Memory_alloc_zero(char, pathLength + 1);
+
+		if (module->path == nullptr) {
+			LOG_ERROR("Failed to allocate Dara module path.");
+			module->state = MODULE_FAILED;
+			return false;
+		}
+
+		String_copy(module->path, name);
+
+		if (!hasExtension) {
+			String_cat(module->path, extension);
+		}
 	}
 
 	if (module->state == MODULE_LOADED) {
@@ -97,6 +206,11 @@ bool moduleRegistryImport(moduleRegistry_T* registry, const char* name) {
 
 	module->state = MODULE_LOADING;
 	module->load(module);
+
+	if (module->state == MODULE_FAILED) {
+		return false;
+	}
+
 	module->state = MODULE_LOADED;
 
 	return true;
@@ -230,6 +344,7 @@ module_T* moduleRegistryAdd(moduleRegistry_T* registry, const char* name, module
 	String_copy(module->name, name);
 	
 	module->scope = scopeInit();
+	module->registry = registry;
 	
 	if (module->scope == nullptr) {
 		LOG_ERROR("Failed to initialize module scope");

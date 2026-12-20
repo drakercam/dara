@@ -6,6 +6,8 @@
 
 typedef struct MODULE_STRUCT module_T;
 typedef void (*moduleLoadFunc)(module_T* module);
+typedef struct AST_STRUCT ast_T;
+typedef struct MODULE_REGISTRY_STRUCT moduleRegistry_T;
 
 typedef enum MODULE_STATE {
 	MODULE_UNLOADED,
@@ -23,6 +25,7 @@ typedef enum MODULE_TYPE {
 
 struct MODULE_STRUCT {
 	char* name;
+	char* path;
 	scope_T* scope;
 	
 	nativeType_T** types;
@@ -32,14 +35,16 @@ struct MODULE_STRUCT {
 	moduleState_T state;
 	moduleType_T type;
 	moduleLoadFunc load;
-
+	
+	// for the loader
+	moduleRegistry_T* registry;
+	ast_T* ast;
 };
 
-typedef struct MODULE_REGISTRY_STRUCT {
+struct MODULE_REGISTRY_STRUCT {
 	module_T** modules;
 	size_t modulesSize;
-	
-} moduleRegistry_T;
+};
 
 moduleRegistry_T* moduleRegistryInit(void);
 void moduleRegistryFree(moduleRegistry_T* registry);

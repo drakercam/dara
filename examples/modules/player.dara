@@ -1,0 +1,5 @@
+@import("std:core");
+
+func create_player() -> noval {
+    std:core.print("Player module loaded!");
+}

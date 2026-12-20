@@ -1,0 +1,7 @@
+@import("examples/modules/player");
+
+func main() -> noval {
+    player:create_player();
+}
+
+main();

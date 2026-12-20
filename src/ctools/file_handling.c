@@ -11,10 +11,10 @@ void File_zero_set(File* f) {
 	f->length = 0;
 }
 
-void File_set_name(File* file, char* name) {
+void File_set_name(File* file, const char* name) {
 	IF_NULLPTR_RETURN(file, "File is nullptr");
 	IF_NULLPTR_RETURN(name, "Name is nullptr");
-	file->name = name;
+	file->name = (char*)name;
 }
 
 void File_read_contents(File* f) {
