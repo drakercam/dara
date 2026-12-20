@@ -1,6 +1,6 @@
-# Dara v0.9
+# dara v0.9
 
-Dara is a small, extendable interpreted programming language written in C. It combines a compact, statically declared syntax with runtime values, user-defined constructs, namespaces, source modules, and native C integrations.
+dara is a small, extendable interpreted programming language written in C. It combines a compact, statically declared syntax with runtime values, user-defined constructs, namespaces, source modules, and native C integrations.
 
 ## Quick Note
 
