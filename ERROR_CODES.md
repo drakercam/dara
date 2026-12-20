@@ -106,7 +106,8 @@ parser, runtime, and builtins. Each code has one meaning.
 
   `E1126`                 Expected a module name  Provide the module path
                           string in the import    as a quoted string.
-                          directive.              
+                          directive.   
+                          
   -----------------------------------------------------------------------
 
 ## Runtime errors
