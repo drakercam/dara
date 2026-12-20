@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="dara-logo.png" alt="Dara logo" width="420">
+  <img src="dara_logo.png" alt="Dara logo" width="420">
   <p>
     <a href="https://www.linkedin.com/in/cameron-drake-69668634b/">LinkedIn</a>
     ·
