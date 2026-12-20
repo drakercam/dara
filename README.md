@@ -7,6 +7,8 @@
   </p>
 </div>
 
+# dara v0.9
+
 Dara is a small, extensible interpreted programming language written in C. It combines a compact, statically declared syntax with runtime values, user-defined constructs, namespaces, source modules, and native C integrations.
 
 ## Quick example
