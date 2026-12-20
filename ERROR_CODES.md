@@ -336,6 +336,7 @@ parser, runtime, and builtins. Each code has one meaning.
                           failed.                 availability; retry or
                                                   report the system-level
                                                   failure.
+                                                  
   -------------------------------------------------------------------------
 
 ## Builtin errors
@@ -357,7 +358,8 @@ parser, runtime, and builtins. Each code has one meaning.
 
   `E3004`                 `rl:InitWindow`         Pass two integers
                           received arguments of   followed by a string.
-                          the wrong types.        
+                          the wrong types.       
+                          
   -----------------------------------------------------------------------
 
 ## Notes
